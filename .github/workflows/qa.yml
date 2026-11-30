@@ -54,4 +54,4 @@ jobs:
       - run: npx playwright test tests/smoke.spec.js
         env:
           CI: '1'
-          BASE_URL: https://gleaming-valkyrie-7dcec3.netlify.app
+          BASE_URL: https://the-island-beyon-survival.netlify.app

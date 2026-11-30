@@ -1,6 +1,6 @@
 # ISLAND: Beyond Survival — notes for anyone working in this repo (Claude, Codex, humans)
 
-Mobile-first browser survival game on one enormous handcrafted tropical island. **Three.js + TypeScript + Vite.** `npm run build` → `dist/` (Netlify site **gleaming-valkyrie-7dcec3**, https://gleaming-valkyrie-7dcec3.netlify.app; PR previews at `deploy-preview-NN--gleaming-valkyrie-7dcec3.netlify.app`). Work is tracked in Linear (project **"ISLAND: Beyond Survival"**, team MIC). **Michael owns the game and approves every merge.**
+Mobile-first browser survival game on one enormous handcrafted tropical island. **Three.js + TypeScript + Vite.** `npm run build` → `dist/` (Netlify site **the-island-beyon-survival**, https://the-island-beyon-survival.netlify.app; PR previews at `deploy-preview-NN--the-island-beyon-survival.netlify.app`). Work is tracked in Linear (project **"ISLAND: Beyond Survival"**, team MIC). **Michael owns the game and approves every merge.**
 
 Read first: `docs/PROJECT_OVERVIEW.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/WORLD_DESIGN.md`.
 
@@ -59,7 +59,7 @@ npm run build                    # typecheck + production build to dist/
 npm run build:single             # one self-contained index.html (claude.ai artifact preview)
 npx playwright install chromium  # once
 npm run build && npm test        # full suite in a phone-sized browser
-BASE_URL=https://deploy-preview-NN--gleaming-valkyrie-7dcec3.netlify.app npx playwright test   # against a PR preview
+BASE_URL=https://deploy-preview-NN--the-island-beyon-survival.netlify.app npx playwright test   # against a PR preview
 ```
 
 ## QA hooks and scene links
