@@ -2,7 +2,23 @@
 
 Measured, not guessed. **Real-device numbers are still missing** — the rows below are from headless Chrome with a *software* GPU (SwiftShader), which is far slower than any phone, so frame times there are meaningless. Draw calls and triangles are real.
 
-## 2026-11-29 · build 0.1 · phone viewport 390×844 @3× · 10:00 game time
+## 2026-11-30 · MIC-97 · after the LOD rework · phone viewport 390×844 · 10:00 game time
+| Preset | camp / beach / jungle — triangles (incl. shadow pass) | Draw calls | Budget |
+|---|---|---|---|
+| Low | 268k / 279k / 166k | 85 / 80 / 87 | ≤300k ✅ |
+| Medium | 321k / 335k / 336k | 123 / 129 / 128 | ≤600k ✅ |
+| High | 402k / 407k / 466k | 140 / 146 / 134 | — |
+| Ultra | 433k / 452k / 634k | 106 / 133 / 114 | — |
+
+Medium went from 734–866k to 321–336k (−55 to −61%); Low from 502–553k to 166–279k. What changed:
+1. **Resources** (stones, sticks, fronds, coconuts, fiber) were drawn island-wide, twice (shadow pass). Now only those within 85 m are drawn (≈ −230k on Medium).
+2. **Three tree tiers.** Near: full detail (unchanged). Mid (55–140 m on Medium): lite models. Far: jungle trees are impostors — two crossed cards with a picture of the lite tree baked at start-up (4 triangles instead of ~94). Palms, rocks and the Old Fig stay lite in the far tier (thin palm trunks don't survive as a small picture; the palm skyline is the coast's look). Mid radius per preset: 100 / 140 / 190 / 260 m.
+3. **Ocean** grid is fine near the camera and coarse far away: 25k triangles instead of 51k, with finer spacing close up (9 m vs 20 m).
+- No visible change in the first 60 m (before/after screenshots on PR). The far jungle canopy is very slightly blockier at 300 m+, inside the haze.
+- Guarded by `tests/performance.spec.js` (fails on the old build: 530k Low, 734k Medium).
+- Load time: impostor baking adds one off-screen render of two tree models at start-up (a few ms).
+
+## 2026-11-29 · build 0.1 (before MIC-97) · phone viewport 390×844 @3× · 10:00 game time
 | Preset | Scene | Draw calls | Triangles (incl. shadow pass) | Pixel ratio |
 |---|---|---|---|---|
 | Low | Crash camp / jungle / beach | 91 / 93 / 87 | 530k / 502k / 553k | 0.77 |

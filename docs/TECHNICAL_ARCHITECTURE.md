@@ -64,7 +64,7 @@ Supporting: `core/EventBus.ts` (typed events), `input/Input.ts` (keyboard/mouse/
 1. **Presets** LOW / MEDIUM / HIGH / ULTRA control pixel-ratio cap, shadows and map size, vegetation density, near-detail radius, view distance, terrain LOD distance, water detail, antialias.
 2. **Auto-recommend** from GPU string, touch, memory and cores (`profileDevice`). Software renderers → LOW; capable phones (Apple GPU, Adreno 640+, Mali-G7x+) → MEDIUM; desktops → HIGH; discrete GPUs → ULTRA.
 3. **Adaptive resolution**: average frame time over ~1.5 s; above 38 ms drop render scale by 10% (floor 60%); below 22 ms raise it back.
-4. **Geometry LOD**: terrain chunks 64-segment near / 16-segment far with skirts; trees are lite instances in 256 m cells with a full-detail pool around the player; small plants only near.
+4. **Geometry LOD**: terrain chunks 64-segment near / 16-segment far with skirts. Trees have three tiers: a full-detail pool near the player, a lite pool out to the preset's mid radius, and beyond that 256 m cells of impostor cards (jungle trees, baked at start-up) or lite models (palms, rocks, the Old Fig). Small plants only near. Resources drawn within 85 m. Ocean grid warped: fine at the centre, coarse at the horizon.
 5. **Instancing everywhere** for plants, rocks and resources; whole cells cull past view distance; fog hides the edge.
 6. **Shadows** only from the near pool, one directional map following the player, radius by preset; shadow intensity softened.
 7. **No downloads** for Phase 1: all textures and meshes are generated at load (≈ 190 KB gzipped bundle). Phase 2 introduces KTX2/Basis textures and Draco/Meshopt GLBs with per-sector streaming.
