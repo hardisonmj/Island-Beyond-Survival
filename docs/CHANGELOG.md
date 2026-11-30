@@ -1,6 +1,7 @@
 # CHANGELOG.md
 
 ## Unreleased
+- UAT PASS on real iPhones (2026-11-30): title → mode → game, joystick and look, gathering, crafting, building, view switch, save and continue.
 - Accessibility: every on-screen button now also responds to a plain click, so VoiceOver, keyboard Enter/Space and phone test automation can press them. Touch still fires instantly on finger-down, and a guard stops a tap from firing twice or pressing the next screen. Tests added.
 - Fix: in Family mode the objective tracker overlapped the controls hint and other messages on phones. Messages now sit below the stats and objective. Found in real-iPhone UAT (iPhone 15, iOS 17). Test added.
 
