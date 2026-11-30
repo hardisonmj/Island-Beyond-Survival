@@ -1,0 +1,12 @@
+# KNOWN_ISSUES.md
+
+| # | Issue | Severity | Owner | Notes |
+|---|---|---|---|---|
+| 1 | Not yet verified on a real phone | High | Director/UAT | Needs repo + Netlify preview + BrowserStack, and Michael's phone |
+| 2 | Triangle count above MEDIUM budget (734–866k) | Medium | Performance | Far-tree impostors + ocean LOD ring |
+| 3 | Player character is a placeholder | Medium | Character | CHAR-001 |
+| 4 | When a resource lies in the creek, "Pick up" hides "Drink" | Low | Gameplay | Step a metre away to drink |
+| 5 | Lite-to-full tree swap is visible as a small pop at ~40–100 m | Low | Performance | Cross-fade later |
+| 6 | Anti-aliasing change needs a reload | Low | Architect | WebGL context limitation; the game says so |
+| 7 | Mouse capture needs a click first on desktop | Low | UI-UX | Browser rule |
+| 8 | Main-thread world baking (~0.5 s) at load | Low | Architect | Move to a worker with sector streaming |

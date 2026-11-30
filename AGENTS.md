@@ -1,0 +1,69 @@
+# ISLAND: Beyond Survival — notes for anyone working in this repo (Claude, Codex, humans)
+
+Mobile-first browser survival game on one enormous handcrafted tropical island. **Three.js + TypeScript + Vite.** `npm run build` → `dist/` (Netlify). Work is tracked in Linear (project **"ISLAND: Beyond Survival"**, team MIC). **Michael owns the game and approves every merge.**
+
+Read first: `docs/PROJECT_OVERVIEW.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/WORLD_DESIGN.md`.
+
+## Locked design decisions (never change without Michael)
+1. First- **and** third-person, switchable any time, one shared player controller and state.
+2. **One** enormous continuous handcrafted island. Procedural only for vegetation, ground cover, rocks, variation, spawning, weather, resource scatter.
+3. Realistic survival core + optional Family-Friendly mode, same world/systems, switchable without losing progress.
+4. Browser, mobile first, desktop supported.
+
+## Studio team (same team as Dino World)
+Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One accountable role per ticket.
+
+| Role | Label | Owns | Agent file |
+|---|---|---|---|
+| Executive Studio Director | Director | Planning, assignment, integration review, Brief, Michael tickets | studio-director.md |
+| Game Architect & Tech Lead | Architect | Code structure, standards, interfaces, reviews | game-architect.md |
+| 3D World & Environment | World | Terrain, biomes, vegetation, water, sky, props, caves, interiors | world-environment.md |
+| Character & Animation | Character | Player and animal models, rigs, animation | character-animation.md |
+| Gameplay & Interaction | Gameplay | Controller, camera, interactions, inventory, crafting, building, survival, saves | gameplay-interaction.md |
+| Wildlife AI & Ecosystem | AI-NPC | Animal behaviour, habitats, routines, distance-based simulation | wildlife-ai.md |
+| UI/UX | UI-UX | HUD, menus, touch controls, accessibility | ui-ux.md |
+| Audio & Immersion | Audio | Ambience, spatial audio, footsteps, weather, underwater | audio-immersion.md |
+| QA & Testing | QA | Automated tests (`tests/`), regression list, bug triage | qa-testing.md |
+| UAT Specialist | UAT | Independent sign-off on every PR (phone-sized browser + real iPhone). Never builds what it tests | uat-specialist.md |
+| Performance | Performance | Frame rate, draw calls, memory, loading, graphics presets | performance.md |
+| Creative Director | Creative | Art direction, player experience | creative-director.md |
+| **Codex** (ChatGPT coding agent) | Codex | Second developer, same rules, `codex/…` branches | — |
+
+## Workflow
+- One Linear ticket → one branch → one PR. Branches `claude/…` or `codex/…`. **Never push to `main`.** Michael merges.
+- One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and Michael's approval.
+- Ask Michael first before: changing the stack or adding dependencies, removing a major feature, irreversible architecture changes, paid services, changing the vision/tone or a locked decision, adding ads.
+- Anything needed from Michael is a Linear ticket assigned to him titled **"Michael: …"** with clear steps. Never leave a request only in chat.
+- The Director updates the **ISLAND Brief** (Linear doc) at the end of every session.
+
+### Change control
+- **MINOR** — inside one system, no interface change: proceed.
+- **MODERATE** — touches several systems: inspect, plan, write the plan on the ticket, then build.
+- **MAJOR** — core architecture, island design, gameplay direction, platform, locked decisions: recommend, get Michael's approval, then build.
+
+## Definition of done (QA + UAT)
+A change is ready for Michael to merge only when:
+1. **Tests:** the **QA / Game tests** GitHub check is green. New behaviour comes with a test in `tests/`.
+2. **Real phone:** the PR preview loads on a real iPhone via BrowserStack, with screenshots of the changed scenes.
+3. **UAT sign-off:** the UAT Specialist tested the acceptance criteria independently and posted **UAT: PASS** on the Linear ticket and the PR.
+4. **Docs:** affected docs in `docs/` updated (world changes → WORLD_DESIGN.md; assets → ASSET_INVENTORY.md; perf → PERFORMANCE_REPORT.md; bugs → KNOWN_ISSUES.md; CHANGELOG.md).
+5. **Michael** gets the confirmation and merges. After merge, the **Live site smoke test** on `main` is green.
+
+Status words mean exactly this: Implemented · Integrated · Tested · Verified (on a real phone) · Incomplete · Blocked. Never call a placeholder finished, never claim mobile works without a real-device check.
+
+## Running it
+```
+npm ci
+npm run dev                      # local dev server
+npm run build                    # typecheck + production build to dist/
+npm run build:single             # one self-contained index.html (claude.ai artifact preview)
+npx playwright install chromium  # once
+npm run build && npm test        # full suite in a phone-sized browser
+BASE_URL=https://deploy-preview-NN--<site>.netlify.app npx playwright test   # against a PR preview
+```
+
+## QA hooks and scene links
+With `?qa` the game exposes `window.__qa` (`state`, `scene`, `teleport`, `hour`, `view`, `mode`, `stick`, `look`, `interact`, `give`, `craft`, `use`, `place`, `nearestResource`, `save`, `saved`, `quality`, `survival`, `closePopups`). Scene links start a game in place: `?qa&scene=jungle&hour=18&view=first&mode=family`. Scenes: camp, beach, creek, estuary, jungle, fig, headland, lagoon, reef. Players never see any of this without `?qa`.
+
+## Architecture in one paragraph
+`core/Game.ts` creates and wires every system; systems never import Game. World geography is authored in `world/WorldData.ts` and baked once into a 2 m `Heightfield` that terrain rendering, collision, vegetation placement and ocean depth all read. Difficulty lives in `config/GameModes.ts`; graphics presets in `config/GraphicsSettings.ts`; items/recipes in `config/Items.ts`. Saves are versioned (`save/SaveSystem.ts`, `SAVE_VERSION`) in IndexedDB with localStorage fallback and a backup copy.

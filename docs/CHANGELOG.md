@@ -1,0 +1,13 @@
+# CHANGELOG.md
+
+## 0.1.0 — 2026-11-29 — First playable (Phase 1)
+- Project scaffold: TypeScript, Three.js r187, Vite, Netlify config, Playwright tests, GitHub Actions workflow, studio agents.
+- Wreck Coast sector: authored coastline, Kahu Creek, Black Rock cliffs, Turtle Lagoon, outer reef, foothills, distant Tamarau Island.
+- Terrain chunks with LOD and skirts; triplanar rock; biome blending.
+- Shader ocean with depth colour, reef breakers and shore foam; creek water.
+- Sky, sun, moon, stars, fog, 24-minute day/night cycle.
+- Vegetation: palms, rainforest trees, giant figs, bushes, ferns, grass, rocks; lite cells + full-detail near pool; wind sway.
+- Player controller (walk, run, crouch, jump, swim, slope limits, fall damage) shared by first/third person; camera obstruction handling.
+- Touch controls (floating stick, look drag, pinch zoom, action buttons) and keyboard/mouse.
+- Gathering, inventory, crafting (cordage, lean-to, campfire), building with preview, survival stats, Realistic/Family modes switchable mid-game.
+- Save/load (IndexedDB + localStorage + backup), autosave, title/pause/settings/help UI, graphics presets with device recommendation and adaptive resolution.

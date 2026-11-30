@@ -1,0 +1,28 @@
+# ASSET_INVENTORY.md
+
+Every asset, its source and licence, budget and status. Phase 1 uses **only procedural assets generated in code** — nothing downloaded, nothing to license. Status: Placeholder · Blockout · Production.
+
+| ID | Asset | Location | Type | Source / licence | Use | Budget / perf | Status |
+|---|---|---|---|---|---|---|---|
+| CHAR-001 | Castaway player | `src/player/CharacterModel.ts` | Procedural capsules + code animation | Original (studio) | Third-person body | ~3k tris | **Placeholder** — replace with rigged GLB ≤15k tris |
+| VEG-001 | Coconut palm (2 variants + lite) | `world/VegetationGeometry.ts` | Procedural mesh | Original | Beach, palm fringe | ~420 / 80 tris | Blockout |
+| VEG-002 | Rainforest tree (2 variants + lite) | same | Procedural mesh | Original | Jungle | ~380 / 50 tris | Blockout |
+| VEG-003 | Giant fig (Old Fig) | same | Procedural mesh | Original | Landmarks | ~1.2k tris | Blockout |
+| VEG-004 | Bush, fern, grass tuft | same | Procedural cards | Original | Ground cover | 14–56 tris | Blockout |
+| ROCK-001 | Rocks / basalt | same | Displaced icosahedron | Original | All biomes | 80 tris | Blockout |
+| TEX-001 | Sand, soil, rock detail maps | `world/Textures.ts` | Canvas 256² | Original | Terrain | 3 × 256 KB GPU | Placeholder (→ PBR KTX2 sets) |
+| TEX-002 | Frond, leaf, fern, grass, bark, thatch, wood | same | Canvas | Original | Plants, buildings | ≤ 512² each | Placeholder |
+| WATER-001 | Ocean shader | `world/Ocean.ts` | GLSL | Original | Sea, lagoon, reef | 1 draw, 51k tris | First pass |
+| WATER-002 | Creek ribbon | `world/Ocean.ts` | Mesh + standard material | Original | Kahu Creek | 1 draw | Placeholder (→ flow shader) |
+| SKY-001 | Sky | `three/addons/objects/Sky.js` | Shader | Three.js, MIT | Sky | 1 draw | Production-ready |
+| PROP-001 | Crash camp crates, barrel, sail | `world/Props.ts` | Primitives | Original | Spawn | <1k tris | Blockout |
+| PROP-002 | Wreck of the Meridian | `world/Props.ts` | Extruded shape | Original | Landmark | ~1k tris | Blockout (→ authored model + interior, Phase 6) |
+| BLD-001 | Lean-to shelter | `gameplay/Structures.ts` | Primitives + thatch | Original | Shelter | <1k tris | Blockout |
+| BLD-002 | Campfire + flame shader | same | Primitives + GLSL | Original | Light | <1k tris | First pass |
+| RES-001 | Resource pickups (stick, stone, frond, coconut, fiber) | `gameplay/ResourceNodes.ts` | Primitives | Original | Gathering | instanced | Blockout |
+| UI-001 | Item icons | `config/Items.ts` | Emoji | System fonts | Bag / crafting | — | **Placeholder** |
+| AUD-001 | Surf, wind, underwater, fire | `audio/Ambience.ts` | Web Audio noise | Original | Ambience | 0 KB download | Placeholder (→ recorded CC0 loops) |
+| LIB-001 | Three.js 0.187 | npm | Library | MIT | Engine | ~150 KB gz | — |
+
+## Rules
+GLB/GLTF for models (Meshopt or Draco), KTX2/Basis textures, OGG/AAC audio. Every external asset needs a recorded licence (CC0 preferred, or a bought licence) before it enters the repo. Never insert random downloads.
