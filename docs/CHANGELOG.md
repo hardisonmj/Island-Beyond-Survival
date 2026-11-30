@@ -1,5 +1,8 @@
 # CHANGELOG.md
 
+## Unreleased
+- Fix: in Family mode the objective tracker overlapped the controls hint and other messages on phones. Messages now sit below the stats and objective. Found in real-iPhone UAT (iPhone 15, iOS 17). Test added.
+
 ## 0.1.0 — 2026-11-29 — First playable (Phase 1)
 - Project scaffold: TypeScript, Three.js r187, Vite, Netlify config, Playwright tests, GitHub Actions workflow, studio agents.
 - Wreck Coast sector: authored coastline, Kahu Creek, Black Rock cliffs, Turtle Lagoon, outer reef, foothills, distant Tamarau Island.

@@ -28,3 +28,15 @@ test('view switch button toggles first/third person', async ({ page }) => {
   await waitGame(page, 0.6);
   expect((await state(page)).view).toBe('third');
 });
+
+test('family-mode objective tracker does not overlap the toast area', async ({ page }, info) => {
+  await openGame(page, 'autostart&mode=family');
+  const objective = page.locator('.objective');
+  await expect(objective).toBeVisible();
+  // Worst case: force a long objective so it wraps to three lines.
+  await page.evaluate(() => { document.querySelector('.objective').textContent = '▸ Gather sticks, palm fronds and vine fiber from the jungle edge near camp'; });
+  const o = await objective.boundingBox();
+  const t = await page.locator('.toasts').boundingBox();
+  expect(t.y).toBeGreaterThanOrEqual(o.y + o.height + 4);
+  await shot(page, info, 'family-objective');
+});

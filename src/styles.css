@@ -113,7 +113,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stamina.on { opacity: 1; }
 .stamina .fill { height: 100%; background: #f3efe4; }
 .prompt { position: absolute; left: 50%; bottom: calc(150px + var(--sab)); transform: translateX(-50%); padding: 8px 14px; border-radius: 14px; background: var(--glass-strong); font-size: 14px; font-weight: 600; white-space: nowrap; }
-.toasts { position: absolute; top: calc(118px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(90vw, 420px); }
+/* Below the stats column and the Family-mode objective box (up to 3 lines), so they never overlap. */
+.toasts { position: absolute; top: calc(184px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(90vw, 420px); }
 .toast { padding: 8px 14px; border-radius: 12px; background: var(--glass-strong); font-size: 13px; text-align: center; transition: opacity 0.4s, transform 0.4s; }
 .toast.good { border-left: 3px solid var(--good); }
 .toast.warn { border-left: 3px solid var(--warn); }
