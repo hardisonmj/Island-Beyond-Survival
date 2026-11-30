@@ -37,7 +37,7 @@ jobs:
           retention-days: 14
   live-smoke:
     name: Live site smoke test
-    if: github.event_name == 'push' && vars.LIVE_URL != ''
+    if: github.event_name == 'push'
     needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -54,4 +54,4 @@ jobs:
       - run: npx playwright test tests/smoke.spec.js
         env:
           CI: '1'
-          BASE_URL: ${{ vars.LIVE_URL }}
+          BASE_URL: https://gleaming-valkyrie-7dcec3.netlify.app
