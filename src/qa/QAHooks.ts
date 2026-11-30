@@ -1,0 +1,108 @@
+// Test hooks, only with ?qa in the URL (players never see them). Same idea as Dino World:
+// tests and the UAT Specialist drive the real game through window.__qa.
+// Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
+
+import type { Game } from '../core/Game';
+import type { UI } from '../ui/UI';
+import type { ItemId } from '../config/Items';
+import type { ModeId } from '../config/GameModes';
+import { LANDMARKS } from '../world/WorldData';
+
+const SCENES: Record<string, { x: number; z: number; yaw: number }> = {
+  camp: { x: -34, z: 22, yaw: Math.PI },
+  beach: { x: 40, z: 25, yaw: 0 },
+  creek: { x: -124, z: -60, yaw: 0.1 },
+  estuary: { x: -112, z: 30, yaw: 0.2 },
+  jungle: { x: -60, z: -170, yaw: 0 },
+  fig: { x: -40, z: -240, yaw: 0 },
+  headland: { x: 360, z: 150, yaw: -2.4 },
+  lagoon: { x: -380, z: 120, yaw: 2.8 },
+  reef: { x: 80, z: 140, yaw: Math.PI },
+};
+
+export function installQA(game: Game, ui: UI): void {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('qa')) return;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const api = {
+    state: () => ({
+      time: game.time,
+      clock: game.clock,
+      running: game.running,
+      paused: game.paused,
+      mode: game.mode.id,
+      view: game.cam.view,
+      firstPerson: game.cam.isFirstPerson,
+      hour: game.env.hour,
+      day: game.env.day,
+      pos: { x: game.player.pos.x, y: game.player.pos.y, z: game.player.pos.z },
+      grounded: game.player.grounded,
+      swimming: game.player.swimming,
+      stamina: game.player.stamina,
+      survival: game.survival.toJSON(),
+      inventory: game.inventory.toJSON(),
+      structures: game.structures.toJSON(),
+      interaction: game.interaction ? { label: game.interaction.label, kind: game.interaction.kind } : null,
+      camera: { x: game.camera.position.x, y: game.camera.position.y, z: game.camera.position.z },
+      underwater: game.cam.underwater.active,
+      quality: game.quality,
+      fps: game.fps,
+      frameMs: game.frameMs,
+      draws: game.renderer.info.render.calls,
+      triangles: game.renderer.info.render.triangles,
+      pixelRatio: game.pixelRatio,
+      vegetation: game.vegetation.stats(),
+      resources: game.resources.counts(),
+      device: game.device,
+    }),
+    start: (mode: ModeId = 'realistic') => { document.querySelector('.screen.title')?.remove(); game.newGame(mode); ui.enterGame(); },
+    teleport: (x: number, z: number, yaw?: number) => { game.player.spawn(x, z, yaw ?? game.player.yaw); if (yaw !== undefined) game.cam.yaw = yaw; },
+    scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); },
+    scenes: () => Object.keys(SCENES),
+    landmarks: () => LANDMARKS,
+    hour: (h: number) => game.env.setHour(h, game.player.pos),
+    view: (v: 'first' | 'third') => game.setView(v),
+    mode: (m: ModeId) => game.setMode(m),
+    give: (item: ItemId, n = 1) => game.inventory.add(item, n),
+    craft: (id: string) => game.craft(id),
+    use: (item: ItemId) => game.useItem(item),
+    place: () => game.placeStructure(),
+    interact: () => game.input.press('interact'),
+    look: (yaw: number, pitch = -0.1) => { game.cam.yaw = yaw; game.cam.pitch = pitch; },
+    /** Hold the stick for `secs` of game time. */
+    stick: async (x: number, y: number, secs = 1) => {
+      const t0 = game.time;
+      game.input.setStick(x, y);
+      while (game.time - t0 < secs) await sleep(30);
+      game.input.setStick(0, 0);
+    },
+    jump: () => game.input.press('jump'),
+    /** Nearest available resource of a kind (for tests that walk up and pick it up). */
+    nearestResource: (kind?: string) => {
+      const p = game.player.pos;
+      let best = null as null | { id: number; kind: string; x: number; z: number; d: number };
+      for (const n of game.resources.nodes) {
+        if ((kind && n.kind !== kind) || !game.resources.isAvailable(n.id)) continue;
+        const d = Math.hypot(n.x - p.x, n.z - p.z);
+        if (!best || d < best.d) best = { id: n.id, kind: n.kind, x: n.x, z: n.z, d };
+      }
+      return best;
+    },
+    save: async () => { await game.save(); return game.snapshot(); },
+    saved: () => game.saves.load(),
+    stats: (on = true) => { game.settings.showStats = on; },
+    quality: (q: 'low' | 'medium' | 'high' | 'ultra') => game.applyQuality(q, false),
+    survival: (s: Partial<{ health: number; hunger: number; thirst: number; energy: number }>) => Object.assign(game.survival, s),
+    closePopups: () => ui.closeModal(),
+  };
+  (window as unknown as { __qa: typeof api }).__qa = api;
+
+  // scene links
+  const scene = params.get('scene'), hour = params.get('hour'), view = params.get('view'), mode = params.get('mode');
+  if (params.has('autostart') || scene) {
+    api.start((mode as ModeId) || 'realistic');
+    if (scene) api.scene(scene);
+    if (hour) api.hour(Number(hour));
+    if (view === 'first' || view === 'third') api.view(view);
+  }
+}

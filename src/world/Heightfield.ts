@@ -1,0 +1,190 @@
+// Terrain height for the Wreck Coast sector, built from the authored data in WorldData.ts.
+// The analytic shape is baked once into a 2 m grid. Rendering, collision, vegetation placement
+// and the ocean's depth texture all read the same grid, so they can never disagree.
+
+import { SECTOR, COASTLINE, CREEK, HEADLAND, LAGOON, REEF, FOOTHILLS } from './WorldData';
+import { Simplex2D, smoothstep, lerp, clamp } from '../util/noise';
+
+const noise = new Simplex2D(1337);
+const noiseB = new Simplex2D(4242);
+
+export function shoreZ(x: number): number {
+  const pts = COASTLINE;
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, z1] = pts[i];
+    const [x2, z2] = pts[i + 1];
+    if (x <= x2) {
+      // Catmull-Rom between p1 and p2 for a natural, non-faceted shoreline
+      const z0 = pts[Math.max(0, i - 1)][1];
+      const z3 = pts[Math.min(pts.length - 1, i + 2)][1];
+      const t = (x - x1) / (x2 - x1);
+      const t2 = t * t, t3 = t2 * t;
+      const base = 0.5 * (2 * z1 + (-z0 + z2) * t + (2 * z0 - 5 * z1 + 4 * z2 - z3) * t2 + (-z0 + 3 * z1 - 3 * z2 + z3) * t3);
+      // small authored-feeling wobble so the beach isn't a perfect curve
+      return base + 4 * noise.noise(x * 0.012, 7.3) + 1.5 * noise.noise(x * 0.05, 1.1);
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+
+/** Creek centreline: the authored points smoothed into a dense polyline (shared by terrain and water). */
+export const CREEK_PATH: ReadonlyArray<[number, number]> = (() => {
+  const out: [number, number][] = [];
+  const P = CREEK;
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    for (let k = 0; k < 12; k++) {
+      const t = k / 12, t2 = t * t, t3 = t2 * t;
+      const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push([P[P.length - 1][0], P[P.length - 1][1]]);
+  return out;
+})();
+const CREEK_LEN: number[] = [0];
+for (let i = 1; i < CREEK_PATH.length; i++) CREEK_LEN.push(CREEK_LEN[i - 1] + Math.hypot(CREEK_PATH[i][0] - CREEK_PATH[i - 1][0], CREEK_PATH[i][1] - CREEK_PATH[i - 1][1]));
+const CREEK_MIN_X = Math.min(...CREEK_PATH.map((p) => p[0])), CREEK_MAX_X = Math.max(...CREEK_PATH.map((p) => p[0]));
+
+/** Distance to the creek centreline and the 0..1 position along it (0 = source, 1 = mouth). */
+export function creekDistance(x: number, z: number): { d: number; t: number } {
+  if (x < CREEK_MIN_X - 80 || x > CREEK_MAX_X + 80) return { d: 999, t: 0 };
+  let best = Infinity, bestT = 0;
+  const total = CREEK_LEN[CREEK_LEN.length - 1];
+  for (let i = 0; i < CREEK_PATH.length - 1; i++) {
+    const [ax, az] = CREEK_PATH[i];
+    const [bx, bz] = CREEK_PATH[i + 1];
+    const dx = bx - ax, dz = bz - az;
+    const len2 = dx * dx + dz * dz;
+    const u = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1);
+    const d = Math.hypot(x - (ax + dx * u), z - (az + dz * u));
+    if (d < best) { best = d; bestT = (CREEK_LEN[i] + u * Math.sqrt(len2)) / total; }
+  }
+  return { d: best, t: bestT };
+}
+
+/** The authored shape. `withChannel=false` gives the bank height used for the creek's water level. */
+export function analyticHeight(x: number, z: number, withChannel = true): number {
+  const shore = shoreZ(x);
+  const d = z - shore; // >0 sea, <0 land
+  const s = -d;
+  const n1 = noise.fbm(x * 0.004, z * 0.004, 4);
+  const cliff = smoothstep(HEADLAND.x0, HEADLAND.x1, x);
+  const lagoonF = 1 - smoothstep(LAGOON.xMax - LAGOON.xFade, LAGOON.xMax, x);
+  let h: number;
+
+  if (d <= 0) {
+    const beach = 2.4 * smoothstep(0, 50, s) + 0.03 * Math.max(0, s - 50);
+    const dunes = 0.9 * smoothstep(15, 60, s) * (0.5 + 0.5 * noise.noise(x * 0.03, z * 0.03));
+    const jungle = smoothstep(60, 180, s);
+    const undulate = jungle * (4 * n1 + 1.5 * noiseB.noise(x * 0.02, z * 0.02));
+    const hills = FOOTHILLS.height * Math.pow(smoothstep(FOOTHILLS.startZ, FOOTHILLS.endZ, z), 1.4);
+    h = beach + dunes + undulate + hills;
+    const cliffTop = HEADLAND.cliffHeight * smoothstep(0, 9, s) + 3 * n1 * smoothstep(5, 30, s) + 0.04 * s
+      + 0.8 * noiseB.noise(x * 0.08, z * 0.08) * smoothstep(0, 12, s);
+    h = lerp(h, Math.max(h, cliffTop), cliff);
+  } else {
+    const slope = lerp(0.045, 0.012, lagoonF);
+    h = -Math.min(d * slope, lerp(4.5, 2.2, lagoonF));
+    h += lerp(3.2, 1.6, lagoonF) * Math.exp(-Math.pow((d - REEF.crest) / 12, 2)); // reef crest
+    if (d > REEF.crest + REEF.width) h -= (d - REEF.crest - REEF.width) * 0.25; // drop-off
+    h += 0.4 * noiseB.noise(x * 0.06, z * 0.06) * smoothstep(0, 30, d); // coral and sand ripples
+    h = lerp(h, Math.min(h, -d * 0.3), cliff); // deep water under the cliffs
+    h = Math.max(h, -40);
+  }
+
+  // Kahu Creek valley and channel
+  const c = creekDistance(x, z);
+  if (c.d < 60 && s > -20) {
+    const valley = (1 - smoothstep(6, 45, c.d)) * (2.5 + 0.06 * Math.min(Math.max(s, 0), 300));
+    const before = h;
+    h -= valley * smoothstep(5, 60, s) * 0.7;
+    // the valley floor climbs gently inland and never dips below sea level (no flooded valleys)
+    if (s > 0) h = Math.max(h, Math.min(before, 1.2 + 0.03 * s));
+    if (withChannel) h -= 1.4 * (1 - smoothstep(1.5, 6, c.d)) * smoothstep(-15, 8, s);
+  }
+  return h;
+}
+
+export interface TerrainInfo { h: number; inland: number; slope: number; creek: number; creekT: number; cliff: number }
+
+/** Baked grid. Everything gameplay-side reads from this, never from analyticHeight directly. */
+export class Heightfield {
+  readonly n: number;
+  readonly step = SECTOR.gridStep;
+  readonly half = SECTOR.half;
+  readonly heights: Float32Array;
+  readonly creekD: Float32Array;
+
+  constructor() {
+    this.n = SECTOR.size / this.step + 1;
+    this.heights = new Float32Array(this.n * this.n);
+    this.creekD = new Float32Array(this.n * this.n);
+    for (let j = 0; j < this.n; j++) {
+      const z = -this.half + j * this.step;
+      for (let i = 0; i < this.n; i++) {
+        const x = -this.half + i * this.step;
+        this.heights[j * this.n + i] = analyticHeight(x, z);
+        this.creekD[j * this.n + i] = creekDistance(x, z).d;
+      }
+    }
+  }
+
+  private gridAt(arr: Float32Array, x: number, z: number): number {
+    const fx = clamp((x + this.half) / this.step, 0, this.n - 1.001);
+    const fz = clamp((z + this.half) / this.step, 0, this.n - 1.001);
+    const i = Math.floor(fx), j = Math.floor(fz);
+    const tx = fx - i, tz = fz - j;
+    const a = arr[j * this.n + i], b = arr[j * this.n + i + 1];
+    const c = arr[(j + 1) * this.n + i], d = arr[(j + 1) * this.n + i + 1];
+    // match the mesh's triangle split (a-c-b / b-c-d) so the player stands exactly on the surface
+    if (tx + tz <= 1) return a + (b - a) * tx + (c - a) * tz;
+    return d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
+  }
+
+  height(x: number, z: number): number {
+    if (Math.abs(x) > this.half || Math.abs(z) > this.half) return analyticHeight(x, z);
+    return this.gridAt(this.heights, x, z);
+  }
+
+  creekDist(x: number, z: number): number {
+    if (Math.abs(x) > this.half || Math.abs(z) > this.half) return 999;
+    return this.gridAt(this.creekD, x, z);
+  }
+
+  normalSlope(x: number, z: number): number {
+    const e = this.step;
+    const dx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e);
+    const dz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e);
+    return Math.sqrt(dx * dx + dz * dz); // rise over run
+  }
+
+  info(x: number, z: number): TerrainInfo {
+    return {
+      h: this.height(x, z),
+      inland: shoreZ(x) - z,
+      slope: this.normalSlope(x, z),
+      creek: this.creekDist(x, z),
+      creekT: creekDistance(x, z).t,
+      cliff: smoothstep(HEADLAND.x0, HEADLAND.x1, x),
+    };
+  }
+
+  /** Creek water surface height at a point (only meaningful near the channel). */
+  creekWaterLevel(x: number, z: number): number {
+    return Math.max(0.05, analyticHeight(x, z, false) - 0.55);
+  }
+}
+
+/** Rest of the island beyond the sector (low detail, seen through haze). World coordinates. */
+export function farIslandHeight(xw: number, zw: number): number {
+  const wob = 0.08 * noise.fbm(xw * 0.0006, zw * 0.0006, 3);
+  const e = (xw / 3000) ** 2 + (zw / 2200) ** 2 + wob;
+  if (e > 1) return -20 - (e - 1) * 60;
+  const inner = 1 - e;
+  const tamarau = 880 * Math.exp(-((xw - 150) ** 2 + (zw + 900) ** 2) / (2 * 650 ** 2));
+  const ridge = 140 * Math.exp(-((xw - 1300) ** 2 + (zw + 300) ** 2) / (2 * 500 ** 2));
+  const rough = 70 * inner * (0.5 + 0.5 * noise.fbm(xw * 0.0015, zw * 0.0015, 4));
+  return 6 + 40 * smoothstep(0, 0.25, inner) + tamarau + ridge + rough;
+}

@@ -1,0 +1,208 @@
+// Ocean: one shader-driven surface that follows the camera. Depth comes from the baked
+// heightfield, so the lagoon is turquoise, the reef breaks white and deep water goes navy.
+// Kahu Creek gets its own flowing ribbon (CreekWater).
+
+import * as THREE from 'three';
+import { Heightfield, CREEK_PATH } from './Heightfield';
+import { SECTOR } from './WorldData';
+
+export interface OceanLighting {
+  sunDir: THREE.Vector3;
+  sunColor: THREE.Color;
+  zenith: THREE.Color;
+  horizon: THREE.Color;
+  fogColor: THREE.Color;
+  fogDensity: number;
+}
+
+const vertex = /* glsl */ `
+  uniform float uTime;
+  uniform sampler2D uDepthTex;
+  uniform float uHalf;
+  uniform float uWaveScale;
+  varying vec3 vWorld;
+  varying float vDepth;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vec2 uv = (w.xz + uHalf) / (2.0 * uHalf);
+    float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    float depth = mix(25.0, texture2D(uDepthTex, clamp(uv, 0.0, 1.0)).r * 25.0, inside);
+    float swellAmp = uWaveScale * smoothstep(0.0, 6.0, depth);
+    w.y += swellAmp * (0.35 * sin(dot(w.xz, vec2(0.031, 0.052)) + uTime * 0.9)
+                    + 0.22 * sin(dot(w.xz, vec2(-0.047, 0.029)) + uTime * 1.3)
+                    + 0.12 * sin(dot(w.xz, vec2(0.083, -0.061)) + uTime * 1.9));
+    vWorld = w.xyz;
+    vDepth = depth;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+
+const fragment = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunColor;
+  uniform vec3 uZenith;
+  uniform vec3 uHorizon;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
+  uniform float uDetail;
+  varying vec3 vWorld;
+  varying float vDepth;
+
+  vec2 waveGrad(vec2 p, float t) {
+    vec2 g = vec2(0.0);
+    // sum of directional waves: gradient of height
+    vec2 d1 = normalize(vec2(0.6, 1.0));  float k1 = 0.21; g += d1 * k1 * 0.10 * cos(dot(p, d1) * k1 + t * 1.4);
+    vec2 d2 = normalize(vec2(-0.8, 0.5)); float k2 = 0.37; g += d2 * k2 * 0.06 * cos(dot(p, d2) * k2 + t * 1.9);
+    vec2 d3 = normalize(vec2(0.2, -1.0)); float k3 = 0.71; g += d3 * k3 * 0.035 * cos(dot(p, d3) * k3 + t * 2.6);
+    vec2 d4 = normalize(vec2(1.0, 0.1));  float k4 = 1.37; g += d4 * k4 * 0.02 * cos(dot(p, d4) * k4 + t * 3.4) * uDetail;
+    vec2 d5 = normalize(vec2(-0.3, -0.9)); float k5 = 2.9; g += d5 * k5 * 0.009 * cos(dot(p, d5) * k5 + t * 4.7) * uDetail;
+    vec2 d6 = normalize(vec2(0.9, -0.6)); float k6 = 5.3; g += d6 * k6 * 0.004 * cos(dot(p, d6) * k6 + t * 6.1) * uDetail;
+    return g;
+  }
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+  }
+
+  void main() {
+    vec3 V = normalize(cameraPosition - vWorld);
+    float dist = length(cameraPosition - vWorld);
+    vec2 g = waveGrad(vWorld.xz, uTime);
+    float calm = mix(0.35, 1.0, smoothstep(0.0, 4.0, vDepth));
+    vec3 N = normalize(vec3(-g.x * calm, 1.0, -g.y * calm));
+    if (!gl_FrontFacing) N = -N;
+
+    float sunUp = clamp(uSunDir.y * 3.0 + 0.2, 0.0, 1.0);
+    vec3 shallow = vec3(0.18, 0.80, 0.78);
+    vec3 mid = vec3(0.02, 0.42, 0.56);
+    vec3 deep = vec3(0.015, 0.13, 0.24);
+    vec3 water = mix(shallow, mid, smoothstep(0.4, 5.0, vDepth));
+    water = mix(water, deep, smoothstep(5.0, 28.0, vDepth));
+    vec3 ambient = mix(uHorizon, uZenith, 0.5);
+    water *= ambient * 0.9 + uSunColor * max(uSunDir.y, 0.0) * 0.6;
+
+    vec3 R = reflect(-V, N);
+    vec3 sky = mix(uHorizon, uZenith, clamp(R.y * 1.5, 0.0, 1.0));
+    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    vec3 col = mix(water, sky, fres);
+    float spec = pow(max(dot(R, uSunDir), 0.0), 220.0) * 3.0 + pow(max(dot(R, uSunDir), 0.0), 24.0) * 0.15;
+    col += uSunColor * spec * sunUp;
+
+    // shore foam and reef breakers
+    float n = vnoise(vWorld.xz * 0.35 + uTime * 0.25) * 0.6 + vnoise(vWorld.xz * 1.3 - uTime * 0.4) * 0.4;
+    float shore = smoothstep(0.9, 0.05, vDepth) * (0.55 + 0.45 * sin(uTime * 1.6 - vDepth * 9.0 + n * 3.0));
+    float reef = smoothstep(2.2, 1.2, vDepth) * smoothstep(0.8, 1.4, vDepth) * smoothstep(0.55, 0.8, n);
+    float foam = clamp(max(shore * smoothstep(0.35, 0.6, n + 0.2), reef), 0.0, 1.0);
+    col = mix(col, vec3(0.95) * (ambient + uSunColor * 0.5), foam * 0.85);
+
+    float alpha = mix(0.45, 0.97, smoothstep(0.15, 3.5, vDepth));
+    alpha = max(alpha, foam);
+    if (!gl_FrontFacing) { col = mix(vec3(0.1, 0.45, 0.5), sky, 0.3) * (0.4 + sunUp * 0.6); alpha = 0.9; }
+
+    float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+    col = mix(col, uFogColor, clamp(fog, 0.0, 1.0));
+    gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+export class Ocean {
+  readonly mesh: THREE.Mesh;
+  readonly material: THREE.ShaderMaterial;
+  private snap = 12;
+
+  constructor(hf: Heightfield) {
+    // depth texture: 0..25 m mapped to 0..1, half the heightfield resolution
+    const n = Math.floor(hf.n / 2) + 1;
+    const data = new Uint8Array(n * n * 4);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = -SECTOR.half + (i / (n - 1)) * SECTOR.size;
+      const z = -SECTOR.half + (j / (n - 1)) * SECTOR.size;
+      const d = Math.min(25, Math.max(0, -hf.height(x, z)));
+      const k = (j * n + i) * 4;
+      data[k] = Math.round((d / 25) * 255);
+      data[k + 3] = 255;
+    }
+    const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+
+    this.material = new THREE.ShaderMaterial({
+      vertexShader: vertex,
+      fragmentShader: fragment,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uDepthTex: { value: tex },
+        uHalf: { value: SECTOR.half },
+        uWaveScale: { value: 1 },
+        uDetail: { value: 1 },
+        uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+        uSunColor: { value: new THREE.Color(1, 1, 1) },
+        uZenith: { value: new THREE.Color(0.3, 0.5, 0.8) },
+        uHorizon: { value: new THREE.Color(0.7, 0.8, 0.9) },
+        uFogColor: { value: new THREE.Color(0.7, 0.8, 0.9) },
+        uFogDensity: { value: 0.002 },
+      },
+    });
+    const geo = new THREE.PlaneGeometry(3200, 3200, 160, 160);
+    geo.rotateX(-Math.PI / 2);
+    this.mesh = new THREE.Mesh(geo, this.material);
+    this.mesh.name = 'ocean';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+  }
+
+  setQuality(detail: number): void { this.material.uniforms.uDetail.value = detail; }
+
+  update(time: number, camPos: THREE.Vector3, light: OceanLighting): void {
+    const u = this.material.uniforms;
+    u.uTime.value = time;
+    u.uSunDir.value.copy(light.sunDir);
+    u.uSunColor.value.copy(light.sunColor);
+    u.uZenith.value.copy(light.zenith);
+    u.uHorizon.value.copy(light.horizon);
+    u.uFogColor.value.copy(light.fogColor);
+    u.uFogDensity.value = light.fogDensity;
+    this.mesh.position.set(Math.round(camPos.x / this.snap) * this.snap, 0, Math.round(camPos.z / this.snap) * this.snap);
+  }
+}
+
+/** Kahu Creek water ribbon following the authored channel. */
+export function buildCreekWater(hf: Heightfield): THREE.Mesh {
+  const pts = CREEK_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const samples = 260;
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples;
+    const p = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t);
+    const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+    const width = 3.2 + 2.2 * t;
+    const level = hf.creekWaterLevel(p.x, p.z);
+    for (const s of [-1, 1]) {
+      pos.push(p.x + side.x * width * s, level, p.z + side.z * width * s);
+      uv.push(s < 0 ? 0 : 1, t * 60);
+    }
+    if (i < samples) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x3d6f6a, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(g, mat);
+  m.name = 'creek-water';
+  m.renderOrder = 1;
+  return m;
+}

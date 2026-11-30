@@ -1,0 +1,57 @@
+# Automated QA for ISLAND (same process as Dino World).
+# - Every pull request: typecheck, build, run the full suite in a phone-sized browser. Red = do not merge.
+# - Every merge to main: run the suite again, then smoke-test the live site once Netlify has deployed.
+name: QA
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: Game tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          CI: '1'
+      - name: Upload report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+  live-smoke:
+    name: Live site smoke test
+    if: github.event_name == 'push' && vars.LIVE_URL != ''
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Wait for Netlify to publish
+        run: sleep 120
+      - run: npx playwright test tests/smoke.spec.js
+        env:
+          CI: '1'
+          BASE_URL: ${{ vars.LIVE_URL }}

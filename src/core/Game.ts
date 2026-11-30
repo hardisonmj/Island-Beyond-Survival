@@ -1,0 +1,440 @@
+// Game: creates every system, wires them together through clear interfaces, and runs the loop.
+// Systems never import Game; Game hands them what they need. This file is orchestration only.
+
+import * as THREE from 'three';
+import { EventBus } from './EventBus';
+import { Heightfield, shoreZ } from '../world/Heightfield';
+import { Terrain } from '../world/Terrain';
+import { Ocean, buildCreekWater } from '../world/Ocean';
+import { Environment, DAY_LENGTH_MINUTES } from '../world/Environment';
+import { Vegetation } from '../world/Vegetation';
+import { Colliders } from '../world/Colliders';
+import { buildProps } from '../world/Props';
+import { SPAWN, SECTOR } from '../world/WorldData';
+import { PlayerController } from '../player/PlayerController';
+import { CameraRig, type View } from '../camera/CameraRig';
+import { Input } from '../input/Input';
+import { Inventory } from '../gameplay/Inventory';
+import { ResourceNodes } from '../gameplay/ResourceNodes';
+import { Structures } from '../gameplay/Structures';
+import { Survival } from '../gameplay/Survival';
+import { craft as doCraft } from '../gameplay/Crafting';
+import { MODES, type ModeConfig, type ModeId } from '../config/GameModes';
+import { ITEMS, type ItemId } from '../config/Items';
+import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../config/GraphicsSettings';
+import { SaveSystem, SAVE_VERSION, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
+import { Ambience } from '../audio/Ambience';
+
+export interface Interaction { label: string; kind: 'pickup' | 'use' | 'drink' | 'info'; run: () => void }
+
+export class Game {
+  readonly bus = new EventBus();
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly hf: Heightfield;
+  readonly colliders = new Colliders();
+  readonly env: Environment;
+  readonly terrain: Terrain;
+  readonly ocean: Ocean;
+  readonly vegetation: Vegetation;
+  readonly resources: ResourceNodes;
+  readonly structures: Structures;
+  readonly player: PlayerController;
+  readonly cam: CameraRig;
+  readonly input: Input;
+  readonly inventory: Inventory;
+  readonly survival = new Survival();
+  readonly saves = new SaveSystem();
+  readonly audio = new Ambience();
+  readonly device: DeviceProfile;
+  settings: Settings;
+  mode: ModeConfig = MODES.realistic;
+  quality: Quality = 'medium';
+  /** game-clock seconds of active play (drives respawns) */
+  clock = 0;
+  time = 0;
+  running = false;
+  paused = true;
+  interaction: Interaction | null = null;
+  stats = { collected: 0, crafted: 0, built: 0 };
+  fps = 0;
+  frameMs = 0;
+  private renderScale = 1;
+  private frameTimes: number[] = [];
+  private adaptTimer = 0;
+  private autosaveTimer = 0;
+  private last = performance.now();
+  private baseFogColor = new THREE.Color();
+
+  constructor(canvas: HTMLCanvasElement, touchLayer: HTMLElement, onProgress: (p: number, label: string) => void = () => {}) {
+    this.settings = loadSettings();
+    const probe = document.createElement('canvas').getContext('webgl2');
+    this.device = profileDevice(probe);
+    this.quality = (this.settings.quality as Quality) in PRESETS ? (this.settings.quality as Quality) : this.device.recommended;
+    const preset = PRESETS[this.quality];
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.85;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 12000);
+
+    onProgress(0.1, 'Shaping the island');
+    this.hf = new Heightfield();
+    onProgress(0.35, 'Laying sand and stone');
+    this.terrain = new Terrain(this.hf);
+    this.scene.add(this.terrain.group);
+    this.env = new Environment(this.scene);
+    this.ocean = new Ocean(this.hf);
+    this.scene.add(this.ocean.mesh, buildCreekWater(this.hf));
+    onProgress(0.55, 'Growing the jungle');
+    this.vegetation = new Vegetation(this.hf, this.colliders);
+    this.scene.add(this.vegetation.group);
+    this.scene.add(buildProps(this.hf, this.colliders));
+    onProgress(0.8, 'Washing up supplies');
+    this.resources = new ResourceNodes(this.hf, this.vegetation.palmSpots);
+    this.scene.add(this.resources.group);
+    this.structures = new Structures(this.hf, this.colliders, this.scene);
+    this.scene.add(this.structures.group);
+
+    this.inventory = new Inventory(this.bus);
+    this.player = new PlayerController(this.hf, this.colliders);
+    this.scene.add(this.player.model.root);
+    this.cam = new CameraRig(this.camera, this.hf, this.colliders);
+    this.input = new Input(canvas, touchLayer);
+    this.input.settings.lookSensitivity = this.settings.lookSensitivity;
+    this.input.settings.invertY = this.settings.invertY;
+    this.audio.volume = this.settings.audio;
+
+    this.player.onFall = (m) => {
+      const dmg = (m - this.mode.fallDamageHeight) * this.mode.fallDamagePerMetre;
+      if (dmg > 0) { this.survival.damage(dmg); this.bus.emit('toast', { text: `Hard landing (−${Math.round(dmg)} health)`, kind: 'warn' }); }
+    };
+    this.player.onBoundary = () => this.bus.emit('toast', { text: 'Too dense to go further this way — more of the island opens in a future update.', kind: 'info' });
+
+    this.applyQuality(this.quality, false);
+    this.newGame('realistic', false);
+    window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (this.running) void this.save(); this.audio.suspend(); } else if (!this.paused) this.audio.resume();
+    });
+    window.addEventListener('pagehide', () => { if (this.running) void this.save(); });
+    this.resize();
+    onProgress(1, 'Ready');
+  }
+
+  // ---------- lifecycle ----------
+
+  newGame(mode: ModeId, start = true): void {
+    this.mode = MODES[mode];
+    this.clock = 0;
+    this.stats = { collected: 0, crafted: 0, built: 0 };
+    this.inventory.clear();
+    this.resources.load(undefined);
+    this.structures.load([]);
+    this.survival.load({ health: 100, hunger: 85, thirst: 80, energy: 90 });
+    this.player.spawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
+    this.player.stamina = 100;
+    this.cam.yaw = SPAWN.yaw;
+    this.cam.pitch = -0.12;
+    this.env.day = 1;
+    this.env.setHour(8.5, this.player.pos);
+    if (start) this.start();
+  }
+
+  start(): void {
+    this.running = true;
+    this.paused = false;
+    this.audio.start();
+    this.bus.emit('mode:changed', { mode: this.mode.id });
+  }
+
+  setPaused(p: boolean): void {
+    this.paused = p;
+    this.input.blocked = p;
+    if (p) { this.input.releaseAll(); if (document.pointerLockElement) document.exitPointerLock(); }
+  }
+
+  /** Switch modes mid-game without touching progress (directive §1C). */
+  setMode(id: ModeId): void {
+    this.mode = MODES[id];
+    this.bus.emit('mode:changed', { mode: id });
+    this.bus.emit('toast', { text: `Mode: ${this.mode.name}. Your progress is unchanged.`, kind: 'good' });
+    void this.save();
+  }
+
+  // ---------- graphics ----------
+
+  applyQuality(q: Quality, persist = true): void {
+    this.quality = q;
+    const p = PRESETS[q];
+    this.renderScale = 1;
+    this.renderer.shadowMap.enabled = p.shadows;
+    this.env.setShadows(p.shadows, p.shadowMapSize, p.shadowRadius);
+    this.vegetation.setDensity(p.vegetationDensity, p.nearRadius);
+    this.terrain.setDetailDistance(p.terrainDetailDistance);
+    this.env.setViewDistance(p.viewDistance);
+    this.ocean.setQuality(p.waterDetail);
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+    this.updatePixelRatio();
+    if (persist) { this.settings.quality = q; saveSettings(this.settings); }
+  }
+
+  private updatePixelRatio(): void {
+    const p = PRESETS[this.quality];
+    const ratio = Math.min(window.devicePixelRatio || 1, p.maxPixelRatio) * p.renderScale * this.renderScale;
+    this.renderer.setPixelRatio(Math.max(0.5, ratio));
+  }
+
+  get pixelRatio(): number { return this.renderer.getPixelRatio(); }
+
+  resize(): void {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.fov = w < h ? 78 : 68; // wider in portrait so phones don't feel cramped
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Lower resolution when frames are slow, raise it back when there's headroom. */
+  private adapt(dt: number): void {
+    this.frameTimes.push(dt * 1000);
+    if (this.frameTimes.length > 90) this.frameTimes.shift();
+    this.adaptTimer += dt;
+    if (this.adaptTimer < 2) return;
+    this.adaptTimer = 0;
+    const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
+    if (avg > 38 && this.renderScale > 0.6) { this.renderScale = Math.max(0.6, this.renderScale - 0.1); this.updatePixelRatio(); }
+    else if (avg < 22 && this.renderScale < 1) { this.renderScale = Math.min(1, this.renderScale + 0.05); this.updatePixelRatio(); }
+  }
+
+  // ---------- gameplay actions ----------
+
+  craft(recipeId: string): string | null {
+    const err = doCraft(recipeId, this.inventory, this.mode);
+    if (!err) { this.stats.crafted++; void this.save(); }
+    return err;
+  }
+
+  useItem(id: ItemId): void {
+    const def = ITEMS[id];
+    if (def.food && this.inventory.remove(id, 1)) {
+      this.survival.eat(def.food.hunger, def.food.thirst);
+      this.bus.emit('toast', { text: `Ate a ${def.name.toLowerCase()}`, kind: 'good' });
+    } else if (def.placeable && this.inventory.count(id) > 0) {
+      this.structures.startPlacement(def.placeable);
+    }
+  }
+
+  placeStructure(): void {
+    const type = this.structures.placing;
+    if (!type) return;
+    if (!this.structures.ghostValid) { this.bus.emit('toast', { text: this.structures.ghostReason || 'Can\'t build here', kind: 'warn' }); return; }
+    const kit: ItemId = type === 'leanto' ? 'leanto_kit' : 'campfire_kit';
+    if (!this.inventory.remove(kit, 1)) { this.structures.cancelPlacement(); return; }
+    this.structures.confirmPlacement();
+    this.stats.built++;
+    this.bus.emit('structure:built', { type });
+    this.bus.emit('toast', { text: type === 'leanto' ? 'Shelter built. Rest here to recover and sleep through the night.' : 'Campfire lit.', kind: 'good' });
+    void this.save();
+  }
+
+  rest(): void {
+    const night = this.env.isNight;
+    const hours = night ? ((24 - this.env.hour + 6) % 24 || 24) : 1;
+    this.survival.rest(hours);
+    this.advanceHours(hours);
+    this.bus.emit('player:rested', { hours });
+    this.bus.emit('toast', { text: night ? `You sleep until dawn (${Math.round(hours)} h).` : 'You rest for an hour.', kind: 'good' });
+    void this.save();
+  }
+
+  private advanceHours(hours: number): void {
+    const target = this.env.hour + hours;
+    if (target >= 24) this.env.day += Math.floor(target / 24);
+    this.env.setHour(target % 24, this.player.pos);
+    this.clock += hours * (DAY_LENGTH_MINUTES * 60 / 24);
+  }
+
+  private computeInteraction(): Interaction | null {
+    const p = this.player.pos;
+    if (this.structures.placing) return null;
+    const f = this.cam.forward();
+    const s = this.structures.nearestUsable(p.x, p.z);
+    if (s && s.type === 'leanto') return { label: this.env.isNight ? 'Sleep until dawn' : 'Rest (1 hour)', kind: 'use', run: () => this.rest() };
+    const reach = this.cam.isFirstPerson ? 2.2 : 2.6;
+    const node = this.resources.nearest(p.x, p.z, f.x, f.z, reach);
+    if (node) {
+      return {
+        label: `Pick up ${ITEMS[node.kind as ItemId].name.toLowerCase()}`, kind: 'pickup', run: () => {
+          if (!this.resources.isAvailable(node.id)) return;
+          const item = node.kind as ItemId;
+          if (this.inventory.count(item) >= 50) { this.bus.emit('toast', { text: 'You can\'t carry more of that', kind: 'warn' }); return; }
+          this.resources.collect(node, this.clock, this.mode.resourceRespawnSec);
+          this.inventory.add(item, 1);
+          this.stats.collected++;
+          this.bus.emit('resource:collected', { kind: node.kind, id: node.id });
+        },
+      };
+    }
+    const creek = this.hf.creekDist(p.x, p.z);
+    if (creek < 6.5 && this.hf.height(p.x, p.z) < this.hf.creekWaterLevel(p.x, p.z) + 1.2) {
+      return { label: 'Drink fresh water', kind: 'drink', run: () => { this.survival.drink(25); this.bus.emit('toast', { text: 'Cool, fresh creek water.', kind: 'good' }); } };
+    }
+    if (s && s.type === 'campfire') return { label: 'Sit by the fire', kind: 'use', run: () => { this.survival.rest(0.25); this.advanceHours(0.25); this.bus.emit('toast', { text: 'You warm up by the fire.', kind: 'good' }); } };
+    if (this.hf.height(p.x, p.z) < 0.15 && !this.player.swimming) {
+      return { label: 'Drink sea water', kind: 'info', run: () => this.bus.emit('toast', { text: 'Salt water would only make you thirstier. Find fresh water.', kind: 'warn' }) };
+    }
+    return null;
+  }
+
+  private handleDowned(): void {
+    let penalty = 'none';
+    if (this.mode.deathPenalty === 'lose-half-resources') {
+      for (const [id, n] of this.inventory.entries()) if (!ITEMS[id].placeable) this.inventory.remove(id, Math.ceil(n / 2));
+      penalty = 'You lost half your gathered resources.';
+    }
+    const shelter = this.structures.shelterNear();
+    if (shelter) this.player.spawn(shelter.x, shelter.z, shelter.rot + Math.PI);
+    else this.player.spawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
+    this.survival.revive();
+    this.advanceHours(6);
+    this.bus.emit('player:died', { penalty });
+    this.bus.emit('toast', { text: `You collapsed and woke hours later${shelter ? ' in your shelter' : ' at the crash camp'}. ${penalty === 'none' ? '' : penalty}`, kind: 'warn' });
+    void this.save();
+  }
+
+  // ---------- save / load ----------
+
+  snapshot(): SaveData {
+    return {
+      version: SAVE_VERSION,
+      savedAt: Date.now(),
+      mode: this.mode.id,
+      clock: this.clock,
+      day: this.env.day,
+      hour: this.env.hour,
+      player: { x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z, yaw: this.player.yaw, camYaw: this.cam.yaw, camPitch: this.cam.pitch, view: this.cam.view, stamina: this.player.stamina },
+      survival: this.survival.toJSON(),
+      inventory: this.inventory.toJSON(),
+      resources: this.resources.toJSON(),
+      structures: this.structures.toJSON(),
+      stats: { ...this.stats },
+    };
+  }
+
+  async save(): Promise<boolean> {
+    if (!this.running) return false;
+    const where = await this.saves.save(this.snapshot());
+    this.bus.emit('save:done', { ok: where !== 'none', where });
+    return where !== 'none';
+  }
+
+  applySave(d: SaveData): void {
+    this.mode = MODES[d.mode] || MODES.realistic;
+    this.clock = d.clock || 0;
+    this.env.day = d.day || 1;
+    this.stats = Object.assign({ collected: 0, crafted: 0, built: 0 }, d.stats);
+    this.inventory.load(d.inventory);
+    this.resources.load(d.resources);
+    this.structures.load(d.structures);
+    this.survival.load(d.survival);
+    const b = SECTOR.playBounds;
+    const x = Math.min(b.maxX, Math.max(b.minX, d.player.x)), z = Math.min(b.maxZ, Math.max(b.minZ, d.player.z));
+    this.player.spawn(x, z, d.player.yaw || 0);
+    this.player.stamina = d.player.stamina ?? 100;
+    this.cam.yaw = d.player.camYaw ?? this.player.yaw;
+    this.cam.pitch = d.player.camPitch ?? -0.12;
+    this.cam.setView(d.player.view === 'first' ? 'first' : 'third');
+    this.env.setHour(d.hour ?? 8.5, this.player.pos);
+  }
+
+  setView(v: View): void {
+    this.cam.setView(v);
+    this.bus.emit('view:changed', { view: v });
+  }
+
+  // ---------- loop ----------
+
+  loop = (): void => {
+    requestAnimationFrame(this.loop);
+    const now = performance.now();
+    const rawDt = (now - this.last) / 1000;
+    this.last = now;
+    const dt = Math.min(0.05, rawDt);
+    this.frameMs = this.frameMs * 0.9 + rawDt * 1000 * 0.1;
+    this.fps = 1000 / Math.max(1, this.frameMs);
+    this.time += dt;
+    if (this.running && !this.paused) this.step(dt);
+    else this.idleCamera(dt);
+    this.render(dt);
+    if (this.running && !this.paused) this.adapt(rawDt);
+  };
+
+  private step(dt: number): void {
+    const inp = this.input;
+    this.clock += dt;
+    if (inp.consume('view')) this.setView(this.cam.toggle());
+    const look = inp.takeLook();
+    this.cam.applyLook(look.x, look.y, inp.takeZoom());
+
+    if (this.structures.placing) {
+      if (inp.consume('rotate')) this.structures.ghostRot += Math.PI / 4;
+      if (inp.consume('place') || inp.consume('interact')) this.placeStructure();
+      if (inp.consume('cancel')) this.structures.cancelPlacement();
+    }
+
+    this.player.update(dt, inp, this.cam.yaw, this.cam.view === 'first', this.mode);
+    if (this.structures.placing) this.structures.updatePlacement(this.player.pos.x, this.player.pos.z, this.cam.yaw);
+
+    this.interaction = this.computeInteraction();
+    if (inp.consume('interact') && this.interaction) this.interaction.run();
+    inp.consume('rotate'); inp.consume('place'); inp.consume('cancel');
+
+    const nearFire = this.structures.nearCampfire(this.player.pos.x, this.player.pos.z, 4);
+    this.survival.update(dt, this.mode, { sprinting: inp.sprinting && this.player.speed > 4.5, nearFire, swimming: this.player.swimming });
+    if (this.survival.downed) this.handleDowned();
+
+    this.resources.update(this.clock);
+    this.env.update(dt, this.player.pos);
+
+    this.autosaveTimer += dt;
+    if (this.autosaveTimer > 30) { this.autosaveTimer = 0; void this.save(); }
+    const p = this.player.pos;
+    this.audio.update(this.time, {
+      shoreDist: Math.abs(shoreZ(p.x) - p.z),
+      underwater: this.cam.underwater.active,
+      altitude: p.y,
+      nearFire,
+      daylight: this.env.daylight,
+    });
+  }
+
+  /** Behind the title menu: slow drift so the island is alive. */
+  private idleCamera(dt: number): void {
+    if (!this.running) {
+      this.cam.yaw += dt * 0.03;
+    }
+  }
+
+  private render(dt: number): void {
+    const water = this.player.waterLevelAt(this.player.pos.x, this.player.pos.z);
+    this.cam.update(dt, this.player, Math.max(0, water));
+    const viewDist = PRESETS[this.quality].viewDistance;
+    this.vegetation.update(this.player.pos, this.camera.position, viewDist, this.time);
+    this.structures.update(this.time, this.env.daylight);
+    this.ocean.update(this.time, this.camera.position, this.env.lighting);
+    if (this.cam.underwater.active) {
+      this.baseFogColor.copy(this.env.fog.color);
+      const d = this.env.fog.density;
+      this.env.fog.color.setRGB(0.05, 0.32, 0.36).multiplyScalar(0.3 + 0.7 * this.env.daylight);
+      this.env.fog.density = 0.06;
+      this.renderer.render(this.scene, this.camera);
+      this.env.fog.color.copy(this.baseFogColor);
+      this.env.fog.density = d;
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+}
