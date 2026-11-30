@@ -1,0 +1,37 @@
+// Tiny typed event bus: systems talk through events instead of reaching into each other.
+
+import type { ItemId } from '../config/Items';
+import type { ModeId } from '../config/GameModes';
+
+export interface GameEvents {
+  'inventory:changed': { item?: ItemId; delta?: number };
+  'toast': { text: string; kind?: 'info' | 'good' | 'warn' };
+  'resource:collected': { kind: string; id: number };
+  'structure:built': { type: string };
+  'player:rested': { hours: number };
+  'player:died': { penalty: string };
+  'mode:changed': { mode: ModeId };
+  'save:done': { ok: boolean; where: string };
+  'view:changed': { view: 'first' | 'third' };
+}
+
+type Handler<T> = (payload: T) => void;
+
+export class EventBus {
+  private handlers = new Map<keyof GameEvents, Set<Handler<never>>>();
+
+  on<K extends keyof GameEvents>(type: K, fn: Handler<GameEvents[K]>): () => void {
+    let set = this.handlers.get(type);
+    if (!set) this.handlers.set(type, (set = new Set()));
+    set.add(fn as Handler<never>);
+    return () => set!.delete(fn as Handler<never>);
+  }
+
+  emit<K extends keyof GameEvents>(type: K, payload: GameEvents[K]): void {
+    const set = this.handlers.get(type);
+    if (!set) return;
+    for (const fn of set) {
+      try { (fn as Handler<GameEvents[K]>)(payload); } catch (e) { console.error(`[event ${String(type)}]`, e); }
+    }
+  }
+}
