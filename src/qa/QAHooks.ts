@@ -42,7 +42,7 @@ export function installQA(game: Game, ui: UI): void {
       survival: game.survival.toJSON(),
       inventory: game.inventory.toJSON(),
       structures: game.structures.toJSON(),
-      interaction: game.interaction ? { label: game.interaction.label, kind: game.interaction.kind } : null,
+      interaction: game.interaction ? { label: game.interaction.label, kind: game.interaction.kind, secondary: game.interaction.secondary ? { label: game.interaction.secondary.label, kind: game.interaction.secondary.kind } : null } : null,
       camera: { x: game.camera.position.x, y: game.camera.position.y, z: game.camera.position.z },
       underwater: game.cam.underwater.active,
       quality: game.quality,
@@ -68,6 +68,7 @@ export function installQA(game: Game, ui: UI): void {
     use: (item: ItemId) => game.useItem(item),
     place: () => game.placeStructure(),
     interact: () => game.input.press('interact'),
+    interact2: () => game.input.press('interact2'),
     look: (yaw: number, pitch = -0.1) => { game.cam.yaw = yaw; game.cam.pitch = pitch; },
     /** Hold the stick for `secs` of game time. */
     stick: async (x: number, y: number, secs = 1) => {

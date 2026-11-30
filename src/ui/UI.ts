@@ -52,6 +52,7 @@ export class UI {
   private clock!: HTMLElement;
   private prompt!: HTMLElement;
   private useBtn!: HTMLElement;
+  private altBtn!: HTMLElement;
   private sprintBtn!: HTMLElement;
   private crouchBtn!: HTMLElement;
   private viewBtn!: HTMLElement;
@@ -173,13 +174,15 @@ export class UI {
     tapButton(jump, () => this.game.input.press('jump'));
     this.useBtn = h('button', 'act use disabled', '✋<small>Use</small>');
     tapButton(this.useBtn, () => this.game.input.press('interact'));
+    this.altBtn = h('button', 'act small alt hidden', '💧<small>Drink</small>');
+    tapButton(this.altBtn, () => this.game.input.press('interact2'));
     this.sprintBtn = h('button', 'act small sprint', '»<small>Run</small>');
     tapButton(this.sprintBtn, () => { this.game.input.sprintToggle = !this.game.input.sprintToggle; });
     this.crouchBtn = h('button', 'act small crouch', '⌄<small>Crouch</small>');
     tapButton(this.crouchBtn, () => { this.crouchToggle = !this.crouchToggle; this.game.input.crouch = this.crouchToggle; });
     const bag = h('button', 'act small bag', '🎒<small>Bag</small>');
     tapButton(bag, () => this.showInventory());
-    actions.append(this.sprintBtn, this.crouchBtn, bag, this.useBtn, jump);
+    actions.append(this.sprintBtn, this.crouchBtn, bag, this.altBtn, this.useBtn, jump);
     hud.appendChild(actions);
 
     this.buildBar = h('div', 'buildbar hidden');
@@ -244,12 +247,17 @@ export class UI {
     const it = g.interaction;
     if (it) {
       this.prompt.classList.remove('hidden');
-      this.prompt.textContent = this.isTouch() ? it.label : `[E] ${it.label}`;
+      const alt = it.secondary;
+      this.prompt.textContent = this.isTouch()
+        ? (alt ? `${it.label} · ${alt.label}` : it.label)
+        : (alt ? `[E] ${it.label} · [G] ${alt.label}` : `[E] ${it.label}`);
+      this.altBtn.classList.toggle('hidden', !alt);
       this.useBtn.classList.remove('disabled');
       this.useBtn.innerHTML = `${it.kind === 'pickup' ? '✋' : it.kind === 'drink' ? '💧' : it.kind === 'use' ? '⛺' : 'ℹ'}<small>${it.kind === 'pickup' ? 'Pick up' : it.kind === 'drink' ? 'Drink' : 'Use'}</small>`;
     } else {
       this.prompt.classList.add('hidden');
       this.useBtn.classList.add('disabled');
+      this.altBtn.classList.add('hidden');
     }
 
     const placing = g.structures.placing;
@@ -413,9 +421,9 @@ export class UI {
     body.innerHTML += `
       <p><b>You washed up on the Wreck Coast.</b> Gather what the sea and jungle offer, craft a shelter, and survive your first nights.</p>
       <h4>Phone</h4>
-      <ul><li>Left thumb: move (push to the edge to run)</li><li>Right thumb: look · pinch to zoom in third person</li><li>✋ pick up / use · ⤒ jump · » run · ⌄ crouch · 🎒 bag</li><li>3P/1P button switches view any time</li></ul>
+      <ul><li>Left thumb: move (push to the edge to run)</li><li>Right thumb: look · pinch to zoom in third person</li><li>✋ pick up / use · 💧 drink when it appears beside ✋ · ⤒ jump · » run · ⌄ crouch · 🎒 bag</li><li>3P/1P button switches view any time</li></ul>
       <h4>Keyboard & mouse</h4>
-      <ul><li>WASD move · Shift run · C crouch · Space jump</li><li>Click to capture the mouse · wheel zooms</li><li>E pick up / use · V switch view · I bag · Esc pause</li></ul>
+      <ul><li>WASD move · Shift run · C crouch · Space jump</li><li>Click to capture the mouse · wheel zooms</li><li>E pick up / use · G second action (e.g. drink) · V switch view · I bag · Esc pause</li></ul>
       <h4>Surviving</h4>
       <ul><li>Coconuts restore food and water. Drink from Kahu Creek, never the sea.</li><li>Cordage comes from vine fiber in the jungle.</li><li>Rest in your shelter to recover energy; at night you sleep until dawn.</li></ul>`;
   }
