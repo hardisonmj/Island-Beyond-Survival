@@ -40,3 +40,30 @@ test('family-mode objective tracker does not overlap the toast area', async ({ p
   expect(t.y).toBeGreaterThanOrEqual(o.y + o.height + 4);
   await shot(page, info, 'family-objective');
 });
+
+test('buttons also work from a bare click (VoiceOver, keyboard, automation)', async ({ page }) => {
+  await openGame(page);
+  const btn = page.locator('.topright .icon-btn').first();
+  // element.click() sends only a click event, with no pointerdown before it.
+  await btn.evaluate((el) => el.click());
+  await waitGame(page, 0.6);
+  expect((await state(page)).view).toBe('first');
+  // keyboard: Enter on the focused button
+  await btn.focus();
+  await page.keyboard.press('Enter');
+  await waitGame(page, 0.6);
+  expect((await state(page)).view).toBe('third');
+});
+
+test('a real tap fires a button once, and does not press the next screen', async ({ page }) => {
+  // Title screen: tapping New game opens the mode cards; the tap's follow-up click
+  // must not choose a mode by itself.
+  await page.goto('/index.html?qa');
+  const newGame = page.locator('.title .btn', { hasText: 'New game' });
+  await newGame.waitFor({ timeout: 90_000 });
+  await newGame.tap();
+  await expect(page.locator('.mode-card').first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.mode-card').first()).toBeVisible();
+  expect(await page.evaluate(() => window.__qa ? __qa.state().running : false)).toBeFalsy();
+});

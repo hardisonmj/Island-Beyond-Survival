@@ -15,9 +15,27 @@ const h = (tag: string, cls = '', html = ''): HTMLElement => {
   return e;
 };
 
+/**
+ * Buttons fire on pointerdown so a thumb gets an instant response (and works while the
+ * other thumb holds the stick). They also fire on a bare `click`, which is all that
+ * VoiceOver, keyboard Enter/Space and test automation send.
+ * A real tap sends pointerdown and then click; the click is ignored for a short window
+ * after ANY button's pointerdown, because a tap that opens a new screen can deliver its
+ * click to whichever button is now under the finger.
+ */
+const CLICK_AFTER_TAP_MS = 700;
+let lastButtonPointerDown = -Infinity;
 function tapButton(el: HTMLElement, fn: () => void): void {
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
-  el.addEventListener('click', (e) => e.preventDefault());
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    lastButtonPointerDown = performance.now();
+    fn();
+  });
+  el.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (performance.now() - lastButtonPointerDown < CLICK_AFTER_TAP_MS) return;
+    fn();
+  });
 }
 
 const OBJECTIVES = [
