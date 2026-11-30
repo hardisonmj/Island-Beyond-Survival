@@ -1,6 +1,7 @@
 // Test hooks, only with ?qa in the URL (players never see them). Same idea as Dino World:
 // tests and the UAT Specialist drive the real game through window.__qa.
 // Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
+//              &at=x,z[,yaw[,pitch]] (exact spot) &stats (performance overlay)
 
 import type { Game } from '../core/Game';
 import type { UI } from '../ui/UI';
@@ -100,9 +101,16 @@ export function installQA(game: Game, ui: UI): void {
 
   // scene links
   const scene = params.get('scene'), hour = params.get('hour'), view = params.get('view'), mode = params.get('mode');
-  if (params.has('autostart') || scene) {
+  // at=x,z[,yaw[,pitch]]: start at an exact spot (for real-phone UAT of a specific situation)
+  const at = params.get('at')?.split(',').map(Number);
+  if (params.has('autostart') || scene || at) {
     api.start((mode as ModeId) || 'realistic');
     if (scene) api.scene(scene);
+    if (at && at.length >= 2 && at.every(Number.isFinite)) {
+      api.teleport(at[0], at[1], at[2]);
+      if (at[2] !== undefined) api.look(at[2], at[3] ?? -0.1);
+    }
+    if (params.has('stats')) api.stats(true);
     if (hour) api.hour(Number(hour));
     if (view === 'first' || view === 'third') api.view(view);
   }
