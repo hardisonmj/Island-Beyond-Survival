@@ -21,7 +21,7 @@ Every asset, its source and licence, budget and status. Phase 1 uses **only proc
 | BLD-002 | Campfire + flame shader | same | Primitives + GLSL | Original | Light | <1k tris | First pass |
 | RES-001 | Resource pickups (stick, stone, frond, coconut, fiber) | `gameplay/ResourceNodes.ts` | Primitives | Original | Gathering | instanced | Blockout |
 | UI-001 | Item icons | `config/Items.ts` | Emoji | System fonts | Bag / crafting | — | **Placeholder** |
-| AUD-001 | Surf, wind, underwater, fire | `audio/Ambience.ts` | Web Audio noise | Original | Ambience | 0 KB download | Placeholder (→ recorded CC0 loops) |
+| AUD-001 | Soundscape: surf, wind, underwater, fire, creek babble, insect drone, bird calls (3 kinds), crickets, footsteps (sand/soil/rock/water) | `audio/Ambience.ts` | Web Audio synthesis | Original | Ambience and feedback | 0 KB download | First pass, procedural (recorded CC0 loops can layer on later) |
 | LIB-001 | Three.js 0.187 | npm | Library | MIT | Engine | ~150 KB gz | — |
 
 ## Rules

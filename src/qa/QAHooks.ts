@@ -96,6 +96,8 @@ export function installQA(game: Game, ui: UI): void {
     quality: (q: 'low' | 'medium' | 'high' | 'ultra') => game.applyQuality(q, false),
     survival: (s: Partial<{ health: number; hunger: number; thirst: number; energy: number }>) => Object.assign(game.survival, s),
     closePopups: () => ui.closeModal(),
+    /** Soundscape state: layer levels and how many birds, crickets and footsteps (by surface) have played. */
+    audio: () => game.audio.stats(),
   };
   (window as unknown as { __qa: typeof api }).__qa = api;
 
