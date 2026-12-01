@@ -25,7 +25,13 @@ import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../con
 import { SaveSystem, SAVE_VERSION, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
 import { Ambience } from '../audio/Ambience';
 
-export interface Interaction { label: string; kind: 'pickup' | 'use' | 'drink' | 'info'; run: () => void }
+export interface Interaction {
+  label: string;
+  kind: 'pickup' | 'use' | 'drink' | 'info';
+  run: () => void;
+  /** A second action available at the same spot (e.g. drink while a stone lies in the creek). */
+  secondary?: Interaction;
+}
 
 export class Game {
   readonly bus = new EventBus();
@@ -257,6 +263,11 @@ export class Game {
     this.clock += hours * (DAY_LENGTH_MINUTES * 60 / 24);
   }
 
+  private creekDrinkAt(x: number, z: number): Interaction | null {
+    if (this.hf.creekDist(x, z) >= 6.5 || this.hf.height(x, z) >= this.hf.creekWaterLevel(x, z) + 1.2) return null;
+    return { label: 'Drink fresh water', kind: 'drink', run: () => { this.survival.drink(25); this.bus.emit('toast', { text: 'Cool, fresh creek water.', kind: 'good' }); } };
+  }
+
   private computeInteraction(): Interaction | null {
     const p = this.player.pos;
     if (this.structures.placing) return null;
@@ -264,9 +275,11 @@ export class Game {
     const s = this.structures.nearestUsable(p.x, p.z);
     if (s && s.type === 'leanto') return { label: this.env.isNight ? 'Sleep until dawn' : 'Rest (1 hour)', kind: 'use', run: () => this.rest() };
     const reach = this.cam.isFirstPerson ? 2.2 : 2.6;
+    const creekDrink = this.creekDrinkAt(p.x, p.z);
     const node = this.resources.nearest(p.x, p.z, f.x, f.z, reach);
     if (node) {
       return {
+        secondary: creekDrink ?? undefined,
         label: `Pick up ${ITEMS[node.kind as ItemId].name.toLowerCase()}`, kind: 'pickup', run: () => {
           if (!this.resources.isAvailable(node.id)) return;
           const item = node.kind as ItemId;
@@ -278,10 +291,7 @@ export class Game {
         },
       };
     }
-    const creek = this.hf.creekDist(p.x, p.z);
-    if (creek < 6.5 && this.hf.height(p.x, p.z) < this.hf.creekWaterLevel(p.x, p.z) + 1.2) {
-      return { label: 'Drink fresh water', kind: 'drink', run: () => { this.survival.drink(25); this.bus.emit('toast', { text: 'Cool, fresh creek water.', kind: 'good' }); } };
-    }
+    if (creekDrink) return creekDrink;
     if (s && s.type === 'campfire') return { label: 'Sit by the fire', kind: 'use', run: () => { this.survival.rest(0.25); this.advanceHours(0.25); this.bus.emit('toast', { text: 'You warm up by the fire.', kind: 'good' }); } };
     if (this.hf.height(p.x, p.z) < 0.15 && !this.player.swimming) {
       return { label: 'Drink sea water', kind: 'info', run: () => this.bus.emit('toast', { text: 'Salt water would only make you thirstier. Find fresh water.', kind: 'warn' }) };
@@ -390,6 +400,7 @@ export class Game {
 
     this.interaction = this.computeInteraction();
     if (inp.consume('interact') && this.interaction) this.interaction.run();
+    if (inp.consume('interact2') && this.interaction?.secondary) this.interaction.secondary.run();
     inp.consume('rotate'); inp.consume('place'); inp.consume('cancel');
 
     const nearFire = this.structures.nearCampfire(this.player.pos.x, this.player.pos.z, 4);

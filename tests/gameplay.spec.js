@@ -95,3 +95,38 @@ test('creek water is drinkable, the sea is not', async ({ page }) => {
   s = await state(page);
   expect(s.interaction?.label ?? '').not.toMatch(/fresh/);
 });
+
+test('in the creek next to a stone, both Pick up and Drink are offered (MIC-101)', async ({ page }, info) => {
+  await openGame(page);
+  let found = null;
+  // Find a drinkable creek spot, then stand beside the nearest stone and face it.
+  for (const z of [-40, -60, -80, -100, -120, -140, -160, -180, -200, -220]) {
+    await qa(page, 'teleport', -130, z, 0);
+    await waitGame(page, 0.2);
+    if ((await state(page)).interaction?.kind !== 'drink') continue;
+    const stone = await qa(page, 'nearestResource', 'stone');
+    if (!stone || stone.d > 8) continue;
+    const yaw = Math.atan2(-1, -0); // game yaw convention: atan2(-dx, -dz); this faces +x, toward the stone
+    await qa(page, 'teleport', stone.x - 1, stone.z, yaw);
+    await qa(page, 'look', yaw, -0.4);
+    await waitGame(page, 0.3);
+    const s = await state(page);
+    if (s.interaction?.kind === 'pickup' && s.interaction.secondary?.kind === 'drink') { found = s; break; }
+  }
+  expect(found, 'a creek spot with a stone in reach and drinkable water').not.toBeNull();
+  await expect(page.locator('.act.alt')).toBeVisible();
+  // Drink via the second action: thirst goes up, the stone stays.
+  await qa(page, 'survival', { thirst: 40 });
+  const stonesBefore = found.inventory.stone ?? 0;
+  await qa(page, 'interact2');
+  await waitGame(page, 0.3);
+  let s = await state(page);
+  expect(s.survival.thirst).toBeGreaterThan(60);
+  expect(s.inventory.stone ?? 0).toBe(stonesBefore);
+  // Pick up still works with the main action.
+  await qa(page, 'interact');
+  await waitGame(page, 0.3);
+  s = await state(page);
+  expect(s.inventory.stone ?? 0).toBe(stonesBefore + 1);
+  await shot(page, info, 'creek-pickup-and-drink');
+});

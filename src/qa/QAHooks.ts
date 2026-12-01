@@ -1,6 +1,7 @@
 // Test hooks, only with ?qa in the URL (players never see them). Same idea as Dino World:
 // tests and the UAT Specialist drive the real game through window.__qa.
 // Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
+//              &at=x,z[,yaw[,pitch]] (exact spot) &stats (performance overlay)
 
 import type { Game } from '../core/Game';
 import type { UI } from '../ui/UI';
@@ -42,7 +43,7 @@ export function installQA(game: Game, ui: UI): void {
       survival: game.survival.toJSON(),
       inventory: game.inventory.toJSON(),
       structures: game.structures.toJSON(),
-      interaction: game.interaction ? { label: game.interaction.label, kind: game.interaction.kind } : null,
+      interaction: game.interaction ? { label: game.interaction.label, kind: game.interaction.kind, secondary: game.interaction.secondary ? { label: game.interaction.secondary.label, kind: game.interaction.secondary.kind } : null } : null,
       camera: { x: game.camera.position.x, y: game.camera.position.y, z: game.camera.position.z },
       underwater: game.cam.underwater.active,
       quality: game.quality,
@@ -68,6 +69,7 @@ export function installQA(game: Game, ui: UI): void {
     use: (item: ItemId) => game.useItem(item),
     place: () => game.placeStructure(),
     interact: () => game.input.press('interact'),
+    interact2: () => game.input.press('interact2'),
     look: (yaw: number, pitch = -0.1) => { game.cam.yaw = yaw; game.cam.pitch = pitch; },
     /** Hold the stick for `secs` of game time. */
     stick: async (x: number, y: number, secs = 1) => {
@@ -99,9 +101,16 @@ export function installQA(game: Game, ui: UI): void {
 
   // scene links
   const scene = params.get('scene'), hour = params.get('hour'), view = params.get('view'), mode = params.get('mode');
-  if (params.has('autostart') || scene) {
+  // at=x,z[,yaw[,pitch]]: start at an exact spot (for real-phone UAT of a specific situation)
+  const at = params.get('at')?.split(',').map(Number);
+  if (params.has('autostart') || scene || at) {
     api.start((mode as ModeId) || 'realistic');
     if (scene) api.scene(scene);
+    if (at && at.length >= 2 && at.every(Number.isFinite)) {
+      api.teleport(at[0], at[1], at[2]);
+      if (at[2] !== undefined) api.look(at[2], at[3] ?? -0.1);
+    }
+    if (params.has('stats')) api.stats(true);
     if (hour) api.hour(Number(hour));
     if (view === 'first' || view === 'third') api.view(view);
   }

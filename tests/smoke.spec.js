@@ -24,3 +24,11 @@ test('game starts on the Wreck Coast with the island rendered', async ({ page },
   await shot(page, info, 'camp');
   expect(errors).toEqual([]);
 });
+
+test('scene link at= starts at an exact spot, stats shows the overlay', async ({ page }) => {
+  await page.goto('/index.html?qa&at=-127.28,-59.63,-1.5708,-0.4&stats');
+  await page.waitForFunction(() => window.__qa && __qa.state().running, null, { timeout: 90_000 });
+  const s = await page.evaluate(() => __qa.state());
+  expect(Math.hypot(s.pos.x + 127.28, s.pos.z + 59.63)).toBeLessThan(0.5);
+  await expect(page.locator('.perf')).toBeVisible();
+});
