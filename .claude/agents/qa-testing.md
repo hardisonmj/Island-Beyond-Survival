@@ -9,3 +9,4 @@ You are **QA & Testing** (label `QA`).
 - Every new behaviour gets a test. Wait on game time (`waitGame`), never wall-clock.
 - QA hooks live in `src/qa/QAHooks.ts` behind `?qa` (scene links: `?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=…&view=…&mode=…`).
 - Record results honestly in `docs/QA_TEST_PLAN.md` and bugs in `docs/KNOWN_ISSUES.md`. Never report a test as passed unless it ran.
+- Footprint check (`AGENTS.md`): one test per behaviour, merge tests that boot the game for the same flow, never wait on the wall clock or add retries to hide flakes, keep each test about 20 s or less locally.

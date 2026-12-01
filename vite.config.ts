@@ -10,5 +10,8 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === 'single' ? 'dist-single' : 'dist',
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
+    // three.js changes rarely, game code every PR: separate chunks mean returning players
+    // re-download only the game code after a deploy. (Single-file builds inline everything.)
+    rollupOptions: mode === 'single' ? undefined : { output: { manualChunks: { three: ['three'] } } },
   },
 }));

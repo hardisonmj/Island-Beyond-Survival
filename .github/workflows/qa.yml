@@ -1,6 +1,8 @@
 # Automated QA for ISLAND (same process as Dino World).
-# - Every pull request: typecheck, build, run the full suite in a phone-sized browser. Red = do not merge.
-# - Every merge to main: run the suite again, then smoke-test the live site once Netlify has deployed.
+# - Pull request: typecheck, build, run the full suite in a phone-sized browser. Red = do not merge.
+#   Docs-only changes skip the heavy steps; the "Game tests" check still reports green.
+# - Merge to main: the PR already ran the full suite, so main only smoke-tests the live site
+#   once Netlify has published this commit (polls for the new build; no blind sleep).
 name: QA
 on:
   pull_request:
@@ -9,49 +11,107 @@ on:
 concurrency:
   group: qa-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # Files that can change what the game does or how it is tested/built. Anything else is docs/agents only.
+  APP_FILES: '^(src/|tests/|index\.html$|package(-lock)?\.json$|vite\.config\.ts$|tsconfig\.json$|playwright\.config\.js$|netlify\.toml$|\.github/workflows/)'
 jobs:
   tests:
     name: Game tests
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          fetch-depth: 0
+      - name: Did app files change?
+        id: changes
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          if git diff --name-only "$BASE"...HEAD | grep -qE "$APP_FILES"; then app=true; else app=false; fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "App files changed: $app"
+      - if: steps.changes.outputs.app == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - if: steps.changes.outputs.app == 'true'
+        run: npm ci
+      - if: steps.changes.outputs.app == 'true'
+        run: npm run build
+      - name: Use the runner's Chrome (installs Chromium only if it is missing)
+        if: steps.changes.outputs.app == 'true'
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - if: steps.changes.outputs.app == 'true'
+        run: npx playwright test
         env:
           CI: '1'
-      - name: Upload report and screenshots
-        if: always()
+      - name: Upload report and screenshots (failures only)
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: qa-report
           path: |
             playwright-report
             test-results
-          retention-days: 14
+          retention-days: 7
   live-smoke:
     name: Live site smoke test
     if: github.event_name == 'push'
-    needs: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          fetch-depth: 0
+      - name: Did app files change?
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "${BEFORE//0/}" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then app=true
+          elif git diff --name-only "$BEFORE" HEAD | grep -qE "$APP_FILES"; then app=true
+          else app=false; fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "App files changed: $app (docs-only merges publish no new build, so there is nothing to smoke-test)"
+      - if: steps.changes.outputs.app == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Wait for Netlify to publish
-        run: sleep 120
-      - run: npx playwright test tests/smoke.spec.js
+      - if: steps.changes.outputs.app == 'true'
+        run: npm ci
+      - name: Use the runner's Chrome (installs Chromium only if it is missing)
+        if: steps.changes.outputs.app == 'true'
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Wait for Netlify to publish this commit
+        if: steps.changes.outputs.app == 'true'
+        run: |
+          # Build the same commit (about 5 s) and wait until the live page references the same hashed bundle.
+          npm run build
+          want=$(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' dist/index.html | head -1)
+          echo "Waiting for $want"
+          for i in $(seq 1 18); do
+            if curl -fsS "$SITE/index.html" | grep -q "$want"; then echo "Live after about $((i * 10)) s"; exit 0; fi
+            sleep 10
+          done
+          echo "::warning::Live site still serves a different build after 180 s; smoke-testing whatever is live."
+        env:
+          SITE: https://the-island-beyon-survival.netlify.app
+      - if: steps.changes.outputs.app == 'true'
+        run: npx playwright test tests/smoke.spec.js
         env:
           CI: '1'
           BASE_URL: https://the-island-beyon-survival.netlify.app

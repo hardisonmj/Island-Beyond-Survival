@@ -7,6 +7,7 @@
 - UAT PASS on real iPhones (2026-11-30): title → mode → game, joystick and look, gathering, crafting, building, view switch, save and continue.
 - Accessibility: every on-screen button now also responds to a plain click, so VoiceOver, keyboard Enter/Space and phone test automation can press them. Touch still fires instantly on finger-down, and a guard stops a tap from firing twice or pressing the next screen. Tests added.
 - Fix: in Family mode the objective tracker overlapped the controls hint and other messages on phones. Messages now sit below the stats and objective. Found in real-iPhone UAT (iPhone 15, iOS 17). Test added.
+- Footprint (MIC-111): CI runs the full suite on PRs only; `main` just smoke-tests the live site after polling for the new build (no blind 120 s sleep). Docs-only changes skip build and tests. CI uses the runner's Chrome, uploads reports only on failure, and a hung test now fails after 2 min instead of 5. three.js is its own chunk and hashed assets get long-term cache headers, so returning players re-download only game code after a deploy. Two view-toggle tests merged (same assertions), one real-time wait replaced by a frame wait. New standing **Footprint check** rule in `AGENTS.md`.
 
 ## 0.1.0 — 2026-11-29 — First playable (Phase 1)
 - Project scaffold: TypeScript, Three.js r187, Vite, Netlify config, Playwright tests, GitHub Actions workflow, studio agents.
