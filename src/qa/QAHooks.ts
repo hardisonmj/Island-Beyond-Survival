@@ -56,6 +56,7 @@ export function installQA(game: Game, ui: UI): void {
       vegetation: game.vegetation.stats(),
       resources: game.resources.counts(),
       device: game.device,
+      character: game.player.model.debug(),
     }),
     start: (mode: ModeId = 'realistic') => { document.querySelector('.screen.title')?.remove(); game.newGame(mode); ui.enterGame(); },
     teleport: (x: number, z: number, yaw?: number) => { game.player.spawn(x, z, yaw ?? game.player.yaw); if (yaw !== undefined) game.cam.yaw = yaw; },

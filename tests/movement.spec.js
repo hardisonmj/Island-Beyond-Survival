@@ -17,6 +17,7 @@ test('stick moves the player and both views share one position', async ({ page }
   await qa(page, 'stick', 0, 1, 1.5);
   const d = await state(page);
   expect(d.pos.z).toBeLessThan(c.pos.z - 1);
+  expect(d.character.kind).toBe('glb'); // production castaway model is the one being animated
   await qa(page, 'view', 'third');
   await waitGame(page, 0.6);
   const e = await state(page);
@@ -57,4 +58,8 @@ test('wading into deep water switches to swimming', async ({ page }) => {
   await waitGame(page, 1);
   const s = await state(page);
   expect(s.swimming).toBe(true);
+  // the production castaway swims with the swim clips (falls back to the procedural body until the GLB loads)
+  await expect.poll(async () => (await state(page)).character.kind, { timeout: 20_000 }).toBe('glb');
+  await waitGame(page, 0.5);
+  expect((await state(page)).character.clip).toMatch(/^Swim/);
 });

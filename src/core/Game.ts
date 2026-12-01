@@ -124,6 +124,7 @@ export class Game {
       const dmg = (m - this.mode.fallDamageHeight) * this.mode.fallDamagePerMetre;
       if (dmg > 0) { this.survival.damage(dmg); this.bus.emit('toast', { text: `Hard landing (−${Math.round(dmg)} health)`, kind: 'warn' }); }
     };
+    this.bus.on('resource:collected', () => this.player.model.playOnce('pickup')); // gather gesture (MIC-98)
     this.player.onBoundary = () => this.bus.emit('toast', { text: 'Too dense to go further this way — more of the island opens in a future update.', kind: 'info' });
 
     this.applyQuality(this.quality, false);
