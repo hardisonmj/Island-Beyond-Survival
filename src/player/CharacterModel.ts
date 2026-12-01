@@ -1,153 +1,135 @@
-// PLACEHOLDER player character: a procedural low-poly castaway with code-driven animation
-// (idle, walk, run, crouch, jump, swim). It exists so third-person play works today.
-// Production replaces it with a rigged GLB character + animation clips (ASSET_INVENTORY.md: CHAR-001).
+// The player's body. A rigged castaway (Quaternius Universal Base Characters, CC0) driven by clips from the
+// Universal Animation Library (CC0): idle, walk, jog, sprint, crouch, jump, swim, pick-up, interact.
+// The interface the controller uses is unchanged: `root` and `update(AnimInput)`. Until the GLB has loaded
+// (or if it fails to), the procedural fallback is shown. Asset provenance: docs/ASSET_INVENTORY.md (CHAR-001).
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import bodyUrl from '../assets/character/castaway.glb?url';
+import clipsUrl from '../assets/character/castaway_anims.glb?url';
+import { ProceduralCharacter, type AnimInput } from './ProceduralCharacter';
 
-export interface AnimInput { speed: number; grounded: boolean; swimming: boolean; crouching: boolean; vy: number; dt: number }
+export type { AnimInput };
 
-function limb(len: number, r: number, mat: THREE.Material): { pivot: THREE.Group; mesh: THREE.Mesh } {
-  const pivot = new THREE.Group();
-  const geo = new THREE.CapsuleGeometry(r, Math.max(0.01, len - 2 * r), 4, 8);
-  geo.translate(0, -len / 2, 0);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;
-  pivot.add(mesh);
-  return { pivot, mesh };
-}
+const HEIGHT = 1.75; // metres, matches PLAYER.height
+const FADE = 0.22;   // seconds to cross-fade between clips
+
+/** Metres per second each locomotion clip covers at timeScale 1 (measured from the library's root-motion files). */
+const NATURAL = { Walk_Loop: 0.97, Jog_Fwd_Loop: 5.36, Sprint_Loop: 8.25, Crouch_Fwd_Loop: 0.75, Swim_Fwd_Loop: 2.18 } as const;
+const ONCE = new Set(['Jump_Start', 'Jump_Land', 'Interact', 'PickUp_Table']);
+
+export type OneShot = 'pickup' | 'interact';
 
 export class CharacterModel {
   readonly root = new THREE.Group();
-  private body = new THREE.Group();
-  private hips = new THREE.Group();
-  private torso!: THREE.Group;
-  private head!: THREE.Group;
-  private armL!: THREE.Group; private armR!: THREE.Group;
-  private foreL!: THREE.Group; private foreR!: THREE.Group;
-  private legL!: THREE.Group; private legR!: THREE.Group;
-  private shinL!: THREE.Group; private shinR!: THREE.Group;
-  private phase = 0;
-  private blendRun = 0;
-  private blendSwim = 0;
-  private blendCrouch = 0;
+  private fallback = new ProceduralCharacter();
+  private mixer: THREE.AnimationMixer | null = null;
+  private actions = new Map<string, THREE.AnimationAction>();
+  private current: THREE.AnimationAction | null = null;
+  private currentName = '';
+  private wasAirborne = false;
+  private landTimer = 0;
+  private oneShotTimer = 0;
+  private oneShotName = '';
 
   constructor() {
-    const skin = new THREE.MeshStandardMaterial({ color: 0xc58c64, roughness: 0.7 });
-    const shirt = new THREE.MeshStandardMaterial({ color: 0xc9d3d6, roughness: 0.9 });
-    const shorts = new THREE.MeshStandardMaterial({ color: 0x7d6a4c, roughness: 0.95 });
-    const hair = new THREE.MeshStandardMaterial({ color: 0x2b2018, roughness: 0.8 });
-
     this.root.name = 'player-character';
-    this.root.add(this.body);
-    this.body.add(this.hips);
-    this.hips.position.y = 0.95;
+    this.root.add(this.fallback.root);
+    void this.load();
+  }
 
-    // torso
-    this.torso = new THREE.Group();
-    this.hips.add(this.torso);
-    const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.38, 4, 10), shirt);
-    chest.scale.set(1.15, 1, 0.75);
-    chest.position.y = 0.32;
-    chest.castShadow = true;
-    this.torso.add(chest);
-    const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.08, 4, 10), shorts);
-    pelvis.scale.set(1.15, 1, 0.8);
-    pelvis.position.y = 0.0;
-    pelvis.castShadow = true;
-    this.hips.add(pelvis);
+  private async load(): Promise<void> {
+    try {
+      const loader = new GLTFLoader();
+      const [body, clips] = await Promise.all([loader.loadAsync(bodyUrl), loader.loadAsync(clipsUrl)]);
+      const model = body.scene;
+      model.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.castShadow = true;
+        // the pack's hair texture is neutral grey so each game can pick a colour: dark brown for the castaway (hair and eyebrows)
+        const mat = m.material as THREE.MeshStandardMaterial;
+        if (mat.name === 'MI_Hair_1') mat.color.set(0x4a3626);
+        m.frustumCulled = false; // the skeleton moves the mesh far from its bind-pose bounds; it is always near the camera anyway
+      });
+      const box = new THREE.Box3().setFromObject(model);
+      const holder = new THREE.Group(); // the pack faces +Z, the game's forward is -Z
+      holder.rotation.y = Math.PI;
+      holder.scale.setScalar(HEIGHT / Math.max(0.01, box.max.y - box.min.y));
+      holder.position.y = -box.min.y * holder.scale.y;
+      holder.add(model);
+      this.mixer = new THREE.AnimationMixer(model);
+      for (const clip of clips.animations) {
+        const a = this.mixer.clipAction(clip);
+        if (ONCE.has(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
+        this.actions.set(clip.name, a);
+      }
+      this.root.add(holder);
+      this.fallback.root.visible = false;
+      this.play('Idle_Loop', 1, 0);
+    } catch (e) {
+      console.warn('Character model failed to load; keeping the fallback body.', e);
+    }
+  }
 
-    // head
-    this.head = new THREE.Group();
-    this.head.position.y = 0.72;
-    this.torso.add(this.head);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.12, 8), skin);
-    neck.position.y = -0.04;
-    this.head.add(neck);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), skin);
-    skull.scale.set(0.95, 1.12, 1.05);
-    skull.position.y = 0.12;
-    skull.castShadow = true;
-    this.head.add(skull);
-    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.122, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
-    hairCap.scale.set(0.98, 1.1, 1.1);
-    hairCap.position.set(0, 0.14, 0.01);
-    this.head.add(hairCap);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 6), skin);
-    nose.rotation.x = -Math.PI / 2;
-    nose.position.set(0, 0.11, -0.12);
-    this.head.add(nose);
+  /** Short full-body gesture while standing still (gathering, using something). Ignored while moving, in the air or in water. */
+  playOnce(kind: OneShot): void {
+    if (!this.mixer) return;
+    this.oneShotName = kind === 'pickup' ? 'PickUp_Table' : 'Interact';
+    this.oneShotTimer = kind === 'pickup' ? 0.8 : 1.6;
+    this.oneShotPending = true;
+  }
+  private oneShotPending = false;
 
-    // arms (shoulders at torso top)
-    const mkArm = (side: number) => {
-      const upper = limb(0.3, 0.05, shirt);
-      upper.pivot.position.set(0.24 * side, 0.55, 0);
-      this.torso.add(upper.pivot);
-      const fore = limb(0.28, 0.042, skin);
-      fore.pivot.position.y = -0.3;
-      upper.pivot.add(fore.pivot);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), skin);
-      hand.position.y = -0.3;
-      fore.pivot.add(hand);
-      return [upper.pivot, fore.pivot];
-    };
-    [this.armL, this.foreL] = mkArm(-1);
-    [this.armR, this.foreR] = mkArm(1);
-
-    const mkLeg = (side: number) => {
-      const thigh = limb(0.44, 0.075, shorts);
-      thigh.pivot.position.set(0.1 * side, 0, 0);
-      this.hips.add(thigh.pivot);
-      const shin = limb(0.44, 0.058, skin);
-      shin.pivot.position.y = -0.44;
-      thigh.pivot.add(shin.pivot);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.22), skin);
-      foot.position.set(0, -0.45, -0.05);
-      foot.castShadow = true;
-      shin.pivot.add(foot);
-      return [thigh.pivot, shin.pivot];
-    };
-    [this.legL, this.shinL] = mkLeg(-1);
-    [this.legR, this.shinR] = mkLeg(1);
+  private play(name: string, timeScale: number, fade = FADE): void {
+    const next = this.actions.get(name);
+    if (!next) return;
+    if (next === this.current) { next.timeScale = timeScale; return; }
+    next.reset().setEffectiveTimeScale(timeScale).setEffectiveWeight(1);
+    if (this.current && fade > 0) next.crossFadeFrom(this.current, fade, false); else if (this.current) this.current.stop();
+    next.play();
+    this.current = next;
+    this.currentName = name;
   }
 
   update(a: AnimInput): void {
-    const k = 1 - Math.exp(-a.dt * 10);
-    this.blendRun += ((a.speed > 4.5 ? 1 : 0) - this.blendRun) * k;
-    this.blendSwim += ((a.swimming ? 1 : 0) - this.blendSwim) * k;
-    this.blendCrouch += ((a.crouching && !a.swimming ? 1 : 0) - this.blendCrouch) * k;
-    const moving = Math.min(1, a.speed / 2);
-    this.phase += a.dt * (a.swimming ? 2.2 : 2.1 + a.speed * 1.35);
-    const s = Math.sin(this.phase), c = Math.cos(this.phase);
-    const stride = (0.55 + 0.35 * this.blendRun) * moving;
-    const air = a.grounded || a.swimming ? 0 : 1;
+    if (!this.mixer) { this.fallback.update(a); return; }
+    const air = !a.grounded && !a.swimming;
+    if (this.wasAirborne && !air && !a.swimming) this.landTimer = 0.3;
+    this.wasAirborne = air;
+    this.landTimer = Math.max(0, this.landTimer - a.dt);
+    const still = a.grounded && !a.swimming && a.speed < 0.6;
+    if (this.oneShotPending) { this.oneShotPending = false; if (!still) this.oneShotTimer = 0; }
+    this.oneShotTimer = Math.max(0, this.oneShotTimer - a.dt);
+    if (!still) this.oneShotTimer = 0;
 
-    // legs
-    let lL = s * stride, lR = -s * stride;
-    let kL = Math.max(0, -c) * stride * 1.3 + 0.05, kR = Math.max(0, c) * stride * 1.3 + 0.05;
-    if (air) { lL = -0.5; lR = 0.25; kL = 0.9; kR = 0.4; }
-    lL -= this.blendCrouch * 0.9; lR -= this.blendCrouch * 0.9; kL += this.blendCrouch * 1.4; kR += this.blendCrouch * 1.4;
-    // swimming: flutter kick, body horizontal
-    const flutter = Math.sin(this.phase * 2.4) * 0.35;
-    this.legL.rotation.x = THREE.MathUtils.lerp(lL, flutter, this.blendSwim);
-    this.legR.rotation.x = THREE.MathUtils.lerp(lR, -flutter, this.blendSwim);
-    this.shinL.rotation.x = THREE.MathUtils.lerp(kL, 0.25, this.blendSwim);
-    this.shinR.rotation.x = THREE.MathUtils.lerp(kR, 0.25, this.blendSwim);
+    const s = a.speed;
+    const cur = this.currentName;
+    if (a.swimming) {
+      if (s > 0.4) this.play('Swim_Fwd_Loop', clamp(s / NATURAL.Swim_Fwd_Loop, 0.6, 1.5)); else this.play('Swim_Idle_Loop', 1);
+    } else if (air) {
+      this.play(a.vy > 1 ? 'Jump_Start' : 'Jump_Loop', 1);
+    } else if (this.landTimer > 0) {
+      this.play('Jump_Land', 1.4);
+    } else if (this.oneShotTimer > 0) {
+      this.play(this.oneShotName, 1);
+    } else if (a.crouching) {
+      if (s > 0.3) this.play('Crouch_Fwd_Loop', clamp(s / NATURAL.Crouch_Fwd_Loop, 0.7, 1.7)); else this.play('Crouch_Idle_Loop', 1);
+    } else {
+      // speed bands with a little hysteresis so the clip does not flicker around a threshold
+      const h = (name: string) => (cur === name ? -0.25 : 0.25);
+      if (s < 0.25 + (cur === 'Idle_Loop' ? 0.1 : -0.1)) this.play('Idle_Loop', 1);
+      else if (s < 2.0 + h('Walk_Loop')) this.play('Walk_Loop', clamp(s / NATURAL.Walk_Loop, 0.5, 1.7));
+      else if (s < 5.2 + h('Jog_Fwd_Loop')) this.play('Jog_Fwd_Loop', clamp(s / NATURAL.Jog_Fwd_Loop, 0.55, 1.15));
+      else this.play('Sprint_Loop', clamp(s / NATURAL.Sprint_Loop, 0.6, 1.1));
+    }
+    this.mixer.update(a.dt);
+  }
 
-    // arms swing opposite legs; breaststroke when swimming
-    const armSwing = s * stride * 0.9;
-    const stroke = Math.sin(this.phase);
-    this.armL.rotation.x = THREE.MathUtils.lerp(-armSwing + air * -1.2, -2.6 + stroke * 0.8, this.blendSwim);
-    this.armR.rotation.x = THREE.MathUtils.lerp(armSwing + air * -1.2, -2.6 + stroke * 0.8, this.blendSwim);
-    this.armL.rotation.z = THREE.MathUtils.lerp(-0.08, -0.5 - stroke * 0.4, this.blendSwim);
-    this.armR.rotation.z = THREE.MathUtils.lerp(0.08, 0.5 + stroke * 0.4, this.blendSwim);
-    this.foreL.rotation.x = -0.25 - this.blendRun * 0.9 * moving;
-    this.foreR.rotation.x = -0.25 - this.blendRun * 0.9 * moving;
-
-    // body: bob, lean into runs, lie flat to swim, drop to crouch
-    const bob = Math.abs(c) * 0.05 * moving * (1 - this.blendSwim) + (1 - moving) * Math.sin(this.phase * 0.5) * 0.008;
-    this.hips.position.y = 0.95 + bob - this.blendCrouch * 0.38 - this.blendSwim * 0.35;
-    this.torso.rotation.x = -0.08 * moving - 0.15 * this.blendRun - 0.35 * this.blendCrouch;
-    this.body.rotation.x = -this.blendSwim * 1.25;
-    this.head.rotation.x = this.blendSwim * 1.0;
+  /** What the body is doing, for tests (`__qa.state().character`). */
+  debug(): { kind: 'glb' | 'fallback'; clip: string; timeScale: number } {
+    return { kind: this.mixer ? 'glb' : 'fallback', clip: this.currentName, timeScale: this.current ? Math.round(this.current.timeScale * 100) / 100 : 0 };
   }
 }
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

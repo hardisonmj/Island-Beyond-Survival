@@ -4,7 +4,9 @@ Every asset, its source and licence, budget and status. Phase 1 uses **only proc
 
 | ID | Asset | Location | Type | Source / licence | Use | Budget / perf | Status |
 |---|---|---|---|---|---|---|---|
-| CHAR-001 | Castaway player | `src/player/CharacterModel.ts` | Procedural capsules + code animation | Original (studio) | Third-person body | ~3k tris | **Placeholder** — replace with rigged GLB ≤15k tris |
+| CHAR-001 | Castaway player (male body, shirt + shorts baked into the texture) | `src/assets/character/castaway.glb` (867 kB) | GLB, 65-joint rig, 1024² WebP textures | Quaternius *Universal Base Characters* [Standard], **CC0 1.0** (no attribution required); outfit, eye/hair thinning and texture bake done in-studio | Player body (third person) | 14,929 tris, 1 skinned mesh | **Integrated** (not yet verified on a real iPhone) |
+| CHAR-002 | Player animation clips (13: idle, walk, jog, sprint, crouch walk, swim, jump start/land, pick up, interact …) | `src/assets/character/castaway_anims.glb` (721 kB) | GLB, clips resampled to keep size down | Quaternius *Universal Animation Library* [Standard], **CC0 1.0** | Played by `src/player/CharacterModel.ts` through an AnimationMixer | Animation only | **Integrated** |
+| CHAR-003 | Procedural fallback body | `src/player/ProceduralCharacter.ts` | Capsules + code animation | Original (studio) | Shown for the first moments while the GLBs load | ~3k tris | Kept as loading fallback |
 | VEG-001 | Coconut palm (2 variants + lite) | `world/VegetationGeometry.ts` | Procedural mesh | Original | Beach, palm fringe | ~420 / 80 tris | Blockout |
 | VEG-002 | Rainforest tree (2 variants + lite) | same | Procedural mesh | Original | Jungle | ~380 / 50 tris | Blockout |
 | VEG-003 | Giant fig (Old Fig) | same | Procedural mesh | Original | Landmarks | ~1.2k tris | Blockout |
