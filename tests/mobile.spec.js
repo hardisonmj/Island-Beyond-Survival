@@ -67,3 +67,13 @@ test('a real tap fires a button once, and does not press the next screen', async
   await expect(page.locator('.mode-card').first()).toBeVisible();
   expect(await page.evaluate(() => window.__qa ? __qa.state().running : false)).toBeFalsy();
 });
+
+test('bag and craft screens use the SVG icon set (MIC-102)', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { __qa.give('stick', 3); __qa.give('fiber', 3); });
+  await page.locator('.act.bag').tap();
+  await expect(page.locator('.item .ic svg').first()).toBeVisible();
+  expect(await page.locator('.item .ic svg').count()).toBe(2);
+  await page.locator('button', { hasText: 'Craft' }).first().tap();
+  expect(await page.locator('.recipe .ic svg').count()).toBeGreaterThanOrEqual(3);
+});

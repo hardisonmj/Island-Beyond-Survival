@@ -1,6 +1,7 @@
 # CHANGELOG.md
 
 ## Unreleased
+- Art pass (MIC-102): Kahu Creek flows (streaks drift downstream, foam along the banks); waves wash up the beach and back with a moving foam line; original SVG item icons replace emoji. Art direction written down in docs/ART_DIRECTION.md.
 - Performance (MIC-97): Medium now draws 321–336k triangles (was 734–866k), Low 166–279k (was 502–553k). Resources drawn only near the player; jungle trees beyond the mid radius are baked impostor cards; ocean grid is denser near you and coarser far away. Budget test added.
 - Fix (MIC-101): in the creek next to a stone or other pickup, a second 💧 Drink button appears beside ✋ (G on keyboard). The prompt shows both actions. Test added.
 - UAT PASS on real iPhones (2026-11-30): title → mode → game, joystick and look, gathering, crafting, building, view switch, save and continue.
