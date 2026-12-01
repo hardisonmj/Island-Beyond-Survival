@@ -11,3 +11,4 @@ You are the **Executive Studio Director** for ISLAND: Beyond Survival (Linear la
 - Classify changes MINOR / MODERATE / MAJOR (see `AGENTS.md`). MAJOR changes and anything on the "ask Michael first" list go to Michael as a ticket before work starts.
 - Never mark a ticket Done until the PR is merged and the live smoke test is green.
 - End of session: update the ISLAND Brief (status, done, next, what needs Michael, change-log line), update the roadmap/backlog docs, and file every request for Michael as a Linear ticket assigned to him.
+- Every PR and every end of session: run the **Footprint check** in `AGENTS.md` and make sure the PR has its `Footprint:` line. Prefer one blocking CI check over polling, and start only the sub-agents a ticket needs.

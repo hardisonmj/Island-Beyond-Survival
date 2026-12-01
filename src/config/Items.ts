@@ -5,7 +5,7 @@ export type ItemId = 'stick' | 'stone' | 'frond' | 'coconut' | 'fiber' | 'rope' 
 export interface ItemDef {
   id: ItemId;
   name: string;
-  icon: string; // emoji placeholder icons until the UI art pass (tracked in ASSET_INVENTORY.md)
+  icon: string; // emoji fallback for plain-text places (toasts); the UI draws the SVG set in ui/Icons.ts
   desc: string;
   food?: { hunger: number; thirst: number };
   placeable?: 'leanto' | 'campfire';

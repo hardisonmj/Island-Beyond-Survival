@@ -1,6 +1,6 @@
 # QA_TEST_PLAN.md
 
-Automated: Playwright in a phone-sized Chromium (390×844, touch, SwiftShader). `npm run build && npm test`. Runs on every PR in GitHub Actions once the repo is live.
+Automated: Playwright in a phone-sized Chromium (390×844, touch, SwiftShader). `npm run build && npm test`. Runs on every PR in GitHub Actions (docs-only PRs skip the heavy steps); merges to `main` only smoke-test the live site.
 
 | Spec | Covers | Result 2026-11-29 (local) |
 |---|---|---|
@@ -15,7 +15,7 @@ Automated: Playwright in a phone-sized Chromium (390×844, touch, SwiftShader). 
 | gameplay: water | Creek drinkable and restores thirst; sea not | ✅ |
 | save: reload + Continue | Position, items, campfire, mode, hour, view restored | ✅ |
 | mobile: touch joystick | Real touch drag moves the player | ✅ |
-| mobile: view button | Tap toggles 1P/3P | ✅ |
+| mobile: view button | Real tap, bare click and keyboard Enter all toggle 1P/3P | ✅ |
 
 12/12 passing locally. **Not done yet:** real iPhone/Android (BrowserStack), desktop browser matrix (Safari, Firefox), long-session soak test, performance on hardware.
 

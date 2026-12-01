@@ -5,7 +5,8 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765';
 export default defineConfig({
   testDir: 'tests',
   // CI's software GPU runs the game slowly; generous timeouts so timing never decides pass/fail.
-  timeout: process.env.CI ? 300_000 : 150_000,
+  // Slowest test on CI is about 50 s, so 120 s keeps 2x headroom while a hung test fails in 2 min, not 5.
+  timeout: process.env.CI ? 120_000 : 150_000,
   expect: { timeout: 30_000 },
   retries: process.env.CI ? 1 : 0,
   workers: 1,

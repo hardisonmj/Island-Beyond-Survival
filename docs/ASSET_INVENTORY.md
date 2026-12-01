@@ -12,15 +12,15 @@ Every asset, its source and licence, budget and status. Phase 1 uses **only proc
 | ROCK-001 | Rocks / basalt | same | Displaced icosahedron | Original | All biomes | 80 tris | Blockout |
 | TEX-001 | Sand, soil, rock detail maps | `world/Textures.ts` | Canvas 256² | Original | Terrain | 3 × 256 KB GPU | Placeholder (→ PBR KTX2 sets) |
 | TEX-002 | Frond, leaf, fern, grass, bark, thatch, wood | same | Canvas | Original | Plants, buildings | ≤ 512² each | Placeholder |
-| WATER-001 | Ocean shader | `world/Ocean.ts` | GLSL | Original | Sea, lagoon, reef | 1 draw, 51k tris | First pass |
-| WATER-002 | Creek ribbon | `world/Ocean.ts` | Mesh + standard material | Original | Kahu Creek | 1 draw | Placeholder (→ flow shader) |
+| WATER-001 | Ocean shader (incl. shoreline swash) | `world/Ocean.ts` | GLSL | Original | Sea, lagoon, reef, beach edge | 1 draw, 51k tris | First pass |
+| WATER-002 | Creek ribbon + flow shader | `world/Ocean.ts` | Mesh + standard material with flow patch | Original | Kahu Creek | 1 draw, a few ALU ops per pixel | First pass |
 | SKY-001 | Sky | `three/addons/objects/Sky.js` | Shader | Three.js, MIT | Sky | 1 draw | Production-ready |
 | PROP-001 | Crash camp crates, barrel, sail | `world/Props.ts` | Primitives | Original | Spawn | <1k tris | Blockout |
 | PROP-002 | Wreck of the Meridian | `world/Props.ts` | Extruded shape | Original | Landmark | ~1k tris | Blockout (→ authored model + interior, Phase 6) |
 | BLD-001 | Lean-to shelter | `gameplay/Structures.ts` | Primitives + thatch | Original | Shelter | <1k tris | Blockout |
 | BLD-002 | Campfire + flame shader | same | Primitives + GLSL | Original | Light | <1k tris | First pass |
 | RES-001 | Resource pickups (stick, stone, frond, coconut, fiber) | `gameplay/ResourceNodes.ts` | Primitives | Original | Gathering | instanced | Blockout |
-| UI-001 | Item icons | `config/Items.ts` | Emoji | System fonts | Bag / crafting | — | **Placeholder** |
+| UI-001 | Item icons (8) | `ui/Icons.ts` | Inline SVG | Original (drawn for ISLAND) | Bag / crafting | ≈6 KB in the bundle, no downloads | First pass (style in ART_DIRECTION.md) |
 | AUD-001 | Soundscape: surf, wind, underwater, fire, creek babble, insect drone, bird calls (3 kinds), crickets, footsteps (sand/soil/rock/water) | `audio/Ambience.ts` | Web Audio synthesis | Original | Ambience and feedback | 0 KB download | First pass, procedural (recorded CC0 loops can layer on later) |
 | LIB-001 | Three.js 0.187 | npm | Library | MIT | Engine | ~150 KB gz | — |
 

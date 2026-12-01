@@ -48,8 +48,17 @@ A change is ready for Michael to merge only when:
 3. **UAT sign-off:** the UAT Specialist tested the acceptance criteria independently and posted **UAT: PASS** on the Linear ticket and the PR.
 4. **Docs:** affected docs in `docs/` updated (world changes → WORLD_DESIGN.md; assets → ASSET_INVENTORY.md; perf → PERFORMANCE_REPORT.md; bugs → KNOWN_ISSUES.md; CHANGELOG.md).
 5. **Michael** gets the confirmation and merges. After merge, the **Live site smoke test** on `main` is green.
+6. **Footprint:** the PR description has a `Footprint:` line (see below), even if it says nothing was found.
 
 Status words mean exactly this: Implemented · Integrated · Tested · Verified (on a real phone) · Incomplete · Blocked. Never call a placeholder finished, never claim mobile works without a real-device check.
+
+## Footprint check (every pass, every role)
+Keep the game, the pipeline and our own sessions as light as possible **without lowering quality**. Before opening any PR (and at the end of every work session) run this check and write one `Footprint:` line in the PR: what you trimmed, or "nothing to trim — checked: …".
+1. **Download size:** no new dependency without Michael. Delete dead code and unused assets. Keep the production bundle flat or smaller (`npm run build` prints sizes); explain any growth. Compress textures/audio/models before committing them.
+2. **Tests:** test each behaviour once; extend an existing test instead of booting the game again for the same flow. Never wait on the wall clock (`waitForTimeout`, `sleep`, `setTimeout`): wait on game time (`waitGame`), a frame, or an element. No retries or longer timeouts to hide a flake — find the cause. A new test must justify its game boot.
+3. **CI and deploy:** no duplicate runs (PRs run the full suite; `main` only smoke-tests the live site). No fixed sleeps: poll for the condition. Skip heavy steps for docs-only changes, cache what is reusable, upload artifacts only on failure.
+4. **Agent sessions (tokens):** while iterating run only the spec you touched (`npx playwright test tests/<file>.spec.js`), and the full suite once before pushing. Do not re-run a green suite or re-read unchanged files. Check CI with one blocking call (`gh pr checks --watch` or `gh run watch --exit-status`), never a polling loop. Read only the docs the ticket needs. Start a sub-agent only when its role owns work in the ticket.
+5. **Never trade quality for size:** every assertion, UAT step and doc update the Definition of done requires stays. If a saving would drop coverage or visual quality, do not take it — file it as a ticket for Michael.
 
 ## Running it
 ```

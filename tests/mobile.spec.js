@@ -18,17 +18,6 @@ test('touch controls are visible and the joystick moves the player', async ({ pa
   await shot(page, info, 'touch-move');
 });
 
-test('view switch button toggles first/third person', async ({ page }) => {
-  await openGame(page);
-  const btn = page.locator('.topright .icon-btn').first();
-  await btn.tap();
-  await waitGame(page, 0.6);
-  expect((await state(page)).view).toBe('first');
-  await btn.tap();
-  await waitGame(page, 0.6);
-  expect((await state(page)).view).toBe('third');
-});
-
 test('family-mode objective tracker does not overlap the toast area', async ({ page }, info) => {
   await openGame(page, 'autostart&mode=family');
   const objective = page.locator('.objective');
@@ -41,10 +30,17 @@ test('family-mode objective tracker does not overlap the toast area', async ({ p
   await shot(page, info, 'family-objective');
 });
 
-test('buttons also work from a bare click (VoiceOver, keyboard, automation)', async ({ page }) => {
+test('view button works from a real tap, a bare click and the keyboard', async ({ page }) => {
   await openGame(page);
   const btn = page.locator('.topright .icon-btn').first();
-  // element.click() sends only a click event, with no pointerdown before it.
+  // real touch tap, both directions
+  await btn.tap();
+  await waitGame(page, 0.6);
+  expect((await state(page)).view).toBe('first');
+  await btn.tap();
+  await waitGame(page, 0.6);
+  expect((await state(page)).view).toBe('third');
+  // element.click() sends only a click event, with no pointerdown before it (VoiceOver, automation).
   await btn.evaluate((el) => el.click());
   await waitGame(page, 0.6);
   expect((await state(page)).view).toBe('first');
@@ -63,7 +59,19 @@ test('a real tap fires a button once, and does not press the next screen', async
   await newGame.waitFor({ timeout: 90_000 });
   await newGame.tap();
   await expect(page.locator('.mode-card').first()).toBeVisible();
-  await page.waitForTimeout(1000);
+  // Let the browser deliver the tap's follow-up click: wait two rendered frames (they adapt to a slow CI GPU)
+  // instead of sleeping on the wall clock. A fake clock would run the title scene's render loop 60 times and be slower.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await expect(page.locator('.mode-card').first()).toBeVisible();
   expect(await page.evaluate(() => window.__qa ? __qa.state().running : false)).toBeFalsy();
+});
+
+test('bag and craft screens use the SVG icon set (MIC-102)', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { __qa.give('stick', 3); __qa.give('fiber', 3); });
+  await page.locator('.act.bag').tap();
+  await expect(page.locator('.item .ic svg').first()).toBeVisible();
+  expect(await page.locator('.item .ic svg').count()).toBe(2);
+  await page.locator('button', { hasText: 'Craft' }).first().tap();
+  expect(await page.locator('.recipe .ic svg').count()).toBeGreaterThanOrEqual(3);
 });
