@@ -2,7 +2,7 @@
 // Third person pulls in when trees, rocks, structures or terrain would block the view.
 
 import * as THREE from 'three';
-import { Heightfield } from '../world/Heightfield';
+import { World } from '../world/World';
 import { Colliders } from '../world/Colliders';
 import type { PlayerController } from '../player/PlayerController';
 import { clamp } from '../util/noise';
@@ -22,7 +22,7 @@ export class CameraRig {
   private pivot = new THREE.Vector3();
   private dir = new THREE.Vector3();
 
-  constructor(readonly camera: THREE.PerspectiveCamera, private hf: Heightfield, private colliders: Colliders) {}
+  constructor(readonly camera: THREE.PerspectiveCamera, private world: World, private colliders: Colliders) {}
 
   setView(v: View): void { this.view = v; }
   toggle(): View { this.view = this.view === 'first' ? 'third' : 'first'; return this.view; }
@@ -64,7 +64,7 @@ export class CameraRig {
     for (let i = 1; i <= steps; i++) {
       const t = (i / steps) * want;
       const x = this.pivot.x - this.dir.x * t, y = this.pivot.y - this.dir.y * t, z = this.pivot.z - this.dir.z * t;
-      if (y < this.hf.height(x, z) + 0.35) { free = Math.max(0.6, t - want / steps); break; }
+      if (y < this.world.height(x, z) + 0.35) { free = Math.max(0.6, t - want / steps); break; }
     }
     // trees, rocks, structures
     const end = this.pivot.clone().addScaledVector(this.dir, -want);
@@ -73,7 +73,7 @@ export class CameraRig {
     const rate = free < this.effDist ? 25 : 3.5; // snap in fast, ease back out
     this.effDist += (free - this.effDist) * (1 - Math.exp(-dt * rate));
     this.tpPos.copy(this.pivot).addScaledVector(this.dir, -this.effDist);
-    this.tpPos.y = Math.max(this.tpPos.y, this.hf.height(this.tpPos.x, this.tpPos.z) + 0.3);
+    this.tpPos.y = Math.max(this.tpPos.y, this.world.height(this.tpPos.x, this.tpPos.z) + 0.3);
 
     const b = this.blend * this.blend * (3 - 2 * this.blend);
     this.camera.position.lerpVectors(this.fpPos, this.tpPos, b);

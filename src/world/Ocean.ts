@@ -3,7 +3,8 @@
 // Kahu Creek gets its own flowing ribbon (CreekWater).
 
 import * as THREE from 'three';
-import { Heightfield, CREEK_PATH } from './Heightfield';
+import { CREEK_PATH } from './Heightfield';
+import { World } from './World';
 import { SECTOR } from './WorldData';
 
 export interface OceanLighting {
@@ -127,14 +128,14 @@ export class Ocean {
   readonly material: THREE.ShaderMaterial;
   private snap = 12;
 
-  constructor(hf: Heightfield) {
+  constructor(world: World) {
     // depth texture: 0..25 m mapped to 0..1, half the heightfield resolution
-    const n = Math.floor(hf.n / 2) + 1;
+    const n = Math.floor(world.n / 2) + 1;
     const data = new Uint8Array(n * n * 4);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = -SECTOR.half + (i / (n - 1)) * SECTOR.size;
       const z = -SECTOR.half + (j / (n - 1)) * SECTOR.size;
-      const d = Math.min(25, Math.max(0, -hf.height(x, z)));
+      const d = Math.min(25, Math.max(0, -world.height(x, z)));
       const k = (j * n + i) * 4;
       data[k] = Math.round((d / 25) * 255);
       data[k + 3] = 255;
@@ -218,7 +219,7 @@ function oceanGeometry(size: number, segments: number): THREE.BufferGeometry {
 }
 
 /** Kahu Creek water ribbon following the authored channel. */
-export function buildCreekWater(hf: Heightfield): THREE.Mesh {
+export function buildCreekWater(world: World): THREE.Mesh {
   const pts = CREEK_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z));
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   const samples = 260;
@@ -229,7 +230,7 @@ export function buildCreekWater(hf: Heightfield): THREE.Mesh {
     const tan = curve.getTangentAt(t);
     const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
     const width = 3.2 + 2.2 * t;
-    const level = hf.creekWaterLevel(p.x, p.z);
+    const level = world.creekWaterLevel(p.x, p.z);
     for (const s of [-1, 1]) {
       pos.push(p.x + side.x * width * s, level, p.z + side.z * width * s);
       uv.push(s < 0 ? 0 : 1, t * 60);

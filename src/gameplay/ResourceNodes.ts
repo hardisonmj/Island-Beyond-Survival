@@ -2,7 +2,8 @@
 // only needs the ids that were picked up and when they grow back.
 
 import * as THREE from 'three';
-import { Heightfield, shoreZ } from '../world/Heightfield';
+import { shoreZ } from '../world/Heightfield';
+import { World } from '../world/World';
 import { SECTOR, CLEARINGS } from '../world/WorldData';
 import { mulberry32 } from '../util/noise';
 import { rockGeometry } from '../world/VegetationGeometry';
@@ -30,7 +31,7 @@ export class ResourceNodes {
   private lastZ = Infinity;
   private dirty = true;
 
-  constructor(private hf: Heightfield, palms: { x: number; z: number }[]) {
+  constructor(private world: World, palms: { x: number; z: number }[]) {
     this.group.name = 'resources';
     this.place(palms);
     this.build();
@@ -39,13 +40,13 @@ export class ResourceNodes {
 
   private ok(x: number, z: number): boolean {
     if (Math.abs(x) > SECTOR.half - 20 || Math.abs(z) > SECTOR.half - 20) return false;
-    if (this.hf.height(x, z) < 0.25 || this.hf.normalSlope(x, z) > 0.9) return false;
+    if (this.world.height(x, z) < 0.25 || this.world.normalSlope(x, z) > 0.9) return false;
     return true;
   }
 
   private push(kind: NodeKind, x: number, z: number, r: () => number, s = 1): void {
     if (!this.ok(x, z)) return;
-    this.nodes.push({ id: this.nodes.length + 1, kind, x, y: this.hf.height(x, z), z, rot: r() * Math.PI * 2, s: s * (0.85 + r() * 0.3) });
+    this.nodes.push({ id: this.nodes.length + 1, kind, x, y: this.world.height(x, z), z, rot: r() * Math.PI * 2, s: s * (0.85 + r() * 0.3) });
   }
 
   private place(palms: { x: number; z: number }[]): void {
@@ -54,7 +55,7 @@ export class ResourceNodes {
       for (let z = -SECTOR.half; z < SECTOR.half; z += spacing) for (let x = -SECTOR.half; x < SECTOR.half; x += spacing) {
         const px = x + r() * spacing, pz = z + r() * spacing;
         const roll = r();
-        if (roll < rule(shoreZ(px) - pz, this.hf.creekDist(px, pz))) this.push(kind, px, pz, r);
+        if (roll < rule(shoreZ(px) - pz, this.world.creekDist(px, pz))) this.push(kind, px, pz, r);
       }
     };
     scatter('stick', 15, (inland) => (inland > 4 && inland < 50 ? 0.32 : inland > 90 ? 0.22 : 0.08));

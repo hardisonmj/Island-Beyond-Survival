@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 import { EventBus } from './EventBus';
-import { Heightfield, shoreZ } from '../world/Heightfield';
+import { shoreZ } from '../world/Heightfield';
+import { World } from '../world/World';
 import { Terrain, surfaceAt } from '../world/Terrain';
 import { Ocean, buildCreekWater } from '../world/Ocean';
 import { Environment, DAY_LENGTH_MINUTES } from '../world/Environment';
@@ -38,7 +39,7 @@ export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
-  readonly hf: Heightfield;
+  readonly world: World;
   readonly colliders = new Colliders();
   readonly env: Environment;
   readonly terrain: Terrain;
@@ -79,7 +80,7 @@ export class Game {
   private last = performance.now();
   private baseFogColor = new THREE.Color();
 
-  constructor(canvas: HTMLCanvasElement, touchLayer: HTMLElement, onProgress: (p: number, label: string) => void = () => {}) {
+  constructor(canvas: HTMLCanvasElement, touchLayer: HTMLElement, world: World, onProgress: (p: number, label: string) => void = () => {}) {
     this.settings = loadSettings();
     const probe = document.createElement('canvas').getContext('webgl2');
     this.device = profileDevice(probe);
@@ -93,28 +94,28 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 12000);
 
     onProgress(0.1, 'Shaping the island');
-    this.hf = new Heightfield();
+    this.world = world;
     onProgress(0.35, 'Laying sand and stone');
-    this.terrain = new Terrain(this.hf);
+    this.terrain = new Terrain(this.world);
     this.scene.add(this.terrain.group);
     this.env = new Environment(this.scene);
-    this.ocean = new Ocean(this.hf);
-    this.scene.add(this.ocean.mesh, buildCreekWater(this.hf));
+    this.ocean = new Ocean(this.world);
+    this.scene.add(this.ocean.mesh, buildCreekWater(this.world));
     onProgress(0.55, 'Growing the jungle');
-    this.vegetation = new Vegetation(this.hf, this.colliders);
+    this.vegetation = new Vegetation(this.world, this.colliders);
     this.vegetation.bakeImpostors(this.renderer);
     this.scene.add(this.vegetation.group);
-    this.scene.add(buildProps(this.hf, this.colliders));
+    this.scene.add(buildProps(this.world, this.colliders));
     onProgress(0.8, 'Washing up supplies');
-    this.resources = new ResourceNodes(this.hf, this.vegetation.palmSpots);
+    this.resources = new ResourceNodes(this.world, this.vegetation.palmSpots);
     this.scene.add(this.resources.group);
-    this.structures = new Structures(this.hf, this.colliders, this.scene);
+    this.structures = new Structures(this.world, this.colliders, this.scene);
     this.scene.add(this.structures.group);
 
     this.inventory = new Inventory(this.bus);
-    this.player = new PlayerController(this.hf, this.colliders);
+    this.player = new PlayerController(this.world, this.colliders);
     this.scene.add(this.player.model.root);
-    this.cam = new CameraRig(this.camera, this.hf, this.colliders);
+    this.cam = new CameraRig(this.camera, this.world, this.colliders);
     this.input = new Input(canvas, touchLayer);
     this.input.settings.lookSensitivity = this.settings.lookSensitivity;
     this.input.settings.invertY = this.settings.invertY;
@@ -272,7 +273,7 @@ export class Game {
   }
 
   private creekDrinkAt(x: number, z: number): Interaction | null {
-    if (this.hf.creekDist(x, z) >= 6.5 || this.hf.height(x, z) >= this.hf.creekWaterLevel(x, z) + 1.2) return null;
+    if (this.world.creekDist(x, z) >= 6.5 || this.world.height(x, z) >= this.world.creekWaterLevel(x, z) + 1.2) return null;
     return { label: 'Drink fresh water', kind: 'drink', run: () => { this.survival.drink(25); this.bus.emit('toast', { text: 'Cool, fresh creek water.', kind: 'good' }); } };
   }
 
@@ -301,7 +302,7 @@ export class Game {
     }
     if (creekDrink) return creekDrink;
     if (s && s.type === 'campfire') return { label: 'Sit by the fire', kind: 'use', run: () => { this.survival.rest(0.25); this.advanceHours(0.25); this.bus.emit('toast', { text: 'You warm up by the fire.', kind: 'good' }); } };
-    if (this.hf.height(p.x, p.z) < 0.15 && !this.player.swimming) {
+    if (this.world.height(p.x, p.z) < 0.15 && !this.player.swimming) {
       return { label: 'Drink sea water', kind: 'info', run: () => this.bus.emit('toast', { text: 'Salt water would only make you thirstier. Find fresh water.', kind: 'warn' }) };
     }
     return null;
@@ -429,7 +430,7 @@ export class Game {
       nearFire,
       daylight: this.env.daylight,
       canopy: Math.min(1, Math.max(0, (inland - 70) / 90)),
-      creekDist: this.hf.creekDist(p.x, p.z),
+      creekDist: this.world.creekDist(p.x, p.z),
     });
     this.footsteps();
   }
@@ -446,9 +447,9 @@ export class Game {
     if (this.stepDist < stride) return;
     this.stepDist = 0;
     let surface: Surface;
-    if (pl.swimming || this.player.waterLevelAt(p.x, p.z) > this.hf.height(p.x, p.z) + 0.05) surface = 'water';
+    if (pl.swimming || this.player.waterLevelAt(p.x, p.z) > this.world.height(p.x, p.z) + 0.05) surface = 'water';
     else {
-      surfaceAt(this.hf, p.x, p.z, this.stepColor, this.stepBlend);
+      surfaceAt(this.world, p.x, p.z, this.stepColor, this.stepBlend);
       const [sand, soil, rock] = this.stepBlend;
       surface = rock > sand && rock > soil ? 'rock' : sand >= soil ? 'sand' : 'soil';
     }

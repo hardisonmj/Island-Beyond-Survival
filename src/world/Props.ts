@@ -2,12 +2,12 @@
 // These are blockout-quality placeholders (tracked in ASSET_INVENTORY.md) awaiting authored models.
 
 import * as THREE from 'three';
-import { Heightfield } from './Heightfield';
+import { World } from './World';
 import { Colliders } from './Colliders';
 import { LANDMARKS } from './WorldData';
 import { woodTexture } from './Textures';
 
-export function buildProps(hf: Heightfield, colliders: Colliders): THREE.Group {
+export function buildProps(world: World, colliders: Colliders): THREE.Group {
   const g = new THREE.Group();
   g.name = 'props';
   const wood = new THREE.MeshLambertMaterial({ map: woodTexture() });
@@ -19,22 +19,22 @@ export function buildProps(hf: Heightfield, colliders: Colliders): THREE.Group {
   for (const [dx, dz, rot, s] of crates) {
     const x = camp.x + dx, z = camp.z + dz;
     const m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.8, s * 1.2), wood);
-    m.position.set(x, hf.height(x, z) + s * 0.35, z);
+    m.position.set(x, world.height(x, z) + s * 0.35, z);
     m.rotation.set(0.05, rot, 0.08);
     m.castShadow = m.receiveShadow = true;
     g.add(m);
-    colliders.add({ x, z, r: s * 0.6, y0: -5, y1: hf.height(x, z) + s * 0.8, tag: 'props' });
+    colliders.add({ x, z, r: s * 0.6, y0: -5, y1: world.height(x, z) + s * 0.8, tag: 'props' });
   }
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.95, 12), darkWood);
   barrel.rotation.z = Math.PI / 2;
-  barrel.position.set(camp.x - 3, hf.height(camp.x - 3, camp.z - 2) + 0.33, camp.z - 2);
+  barrel.position.set(camp.x - 3, world.height(camp.x - 3, camp.z - 2) + 0.33, camp.z - 2);
   barrel.castShadow = true;
   g.add(barrel);
   // torn sail rigged between two oars as a sunshade
   for (const dx of [-1.6, 1.6]) {
     const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.3, 6), wood);
     const x = camp.x + dx, z = camp.z + 4;
-    oar.position.set(x, hf.height(x, z) + 1.1, z);
+    oar.position.set(x, world.height(x, z) + 1.1, z);
     oar.castShadow = true;
     g.add(oar);
     colliders.add({ x, z, r: 0.12, y0: -5, y1: 50, tag: 'props' });
@@ -45,7 +45,7 @@ export function buildProps(hf: Heightfield, colliders: Colliders): THREE.Group {
   sailGeo.computeVertexNormals();
   const sail = new THREE.Mesh(sailGeo, new THREE.MeshLambertMaterial({ color: 0xd8cdb4, side: THREE.DoubleSide }));
   sail.rotation.x = -Math.PI / 2 + 0.35;
-  sail.position.set(camp.x, hf.height(camp.x, camp.z + 4) + 2.1, camp.z + 5.1);
+  sail.position.set(camp.x, world.height(camp.x, camp.z + 4) + 2.1, camp.z + 5.1);
   sail.castShadow = sail.receiveShadow = true;
   g.add(sail);
 

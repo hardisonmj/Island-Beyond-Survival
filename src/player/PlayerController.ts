@@ -2,7 +2,7 @@
 // you look from; movement, physics, stamina and state live here and never change with the view.
 
 import * as THREE from 'three';
-import { Heightfield } from '../world/Heightfield';
+import { World } from '../world/World';
 import { Colliders } from '../world/Colliders';
 import { SECTOR } from '../world/WorldData';
 import { CharacterModel } from './CharacterModel';
@@ -45,10 +45,10 @@ export class PlayerController {
   private boundaryCooldown = 0;
   speed = 0;
 
-  constructor(private hf: Heightfield, private colliders: Colliders) {}
+  constructor(private world: World, private colliders: Colliders) {}
 
   spawn(x: number, z: number, yaw: number): void {
-    this.pos.set(x, this.hf.height(x, z), z);
+    this.pos.set(x, this.world.height(x, z), z);
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
     this.grounded = true;
@@ -57,15 +57,15 @@ export class PlayerController {
 
   /** Water surface at the player's position, or -Infinity if dry. */
   waterLevelAt(x: number, z: number): number {
-    const ground = this.hf.height(x, z);
+    const ground = this.world.height(x, z);
     let level = -Infinity;
     if (ground < 0) level = 0;
-    if (this.hf.creekDist(x, z) < 5) level = Math.max(level, this.hf.creekWaterLevel(x, z));
+    if (this.world.creekDist(x, z) < 5) level = Math.max(level, this.world.creekWaterLevel(x, z));
     return level;
   }
 
   update(dt: number, input: Input, camYaw: number, faceCamera: boolean, mode: ModeConfig): void {
-    const ground = this.hf.height(this.pos.x, this.pos.z);
+    const ground = this.world.height(this.pos.x, this.pos.z);
     const water = this.waterLevelAt(this.pos.x, this.pos.z);
     const depth = water - ground;
     this.swimming = depth > PLAYER.swimDepth && this.pos.y < water - 0.4 + 0.5;
@@ -125,10 +125,10 @@ export class PlayerController {
     const step = Math.hypot(nx - ox, nz - oz);
     // measured from where your feet are (swimming or jumping counts), so you can't swim up a cliff face
     const feet = Math.max(this.pos.y, ground);
-    const rise = this.hf.height(nx, nz) - feet;
+    const rise = this.world.height(nx, nz) - feet;
     if (step > 1e-4 && rise > 0.02 && rise / step > PLAYER.maxClimbSlope) {
       // try sliding along the contour
-      const tx = this.hf.height(nx, oz) - feet, tz = this.hf.height(ox, nz) - feet;
+      const tx = this.world.height(nx, oz) - feet, tz = this.world.height(ox, nz) - feet;
       if (tx / Math.max(Math.abs(nx - ox), 1e-4) <= PLAYER.maxClimbSlope) this.pos.x = nx;
       else if (tz / Math.max(Math.abs(nz - oz), 1e-4) <= PLAYER.maxClimbSlope) this.pos.z = nz;
       this.vel.x *= 0.3; this.vel.z *= 0.3;
@@ -145,7 +145,7 @@ export class PlayerController {
     this.pos.x = cx; this.pos.z = cz;
 
     this.pos.y += this.vel.y * dt;
-    const g2 = this.hf.height(this.pos.x, this.pos.z);
+    const g2 = this.world.height(this.pos.x, this.pos.z);
     if (this.pos.y <= g2) {
       this.pos.y = g2;
       if (this.vel.y < 0) this.vel.y = 0;

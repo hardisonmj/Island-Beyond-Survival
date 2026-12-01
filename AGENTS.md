@@ -31,7 +31,7 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 
 ## Workflow
 - One Linear ticket → one branch → one PR. Branches `claude/…` or `codex/…`. **Never push to `main`.** Michael merges.
-- One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and Michael's approval.
+- One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/World.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and Michael's approval.
 - Ask Michael first before: changing the stack or adding dependencies, removing a major feature, irreversible architecture changes, paid services, changing the vision/tone or a locked decision, adding ads.
 - Anything needed from Michael is a Linear ticket assigned to him titled **"Michael: …"** with clear steps. Never leave a request only in chat.
 - The Director updates the **ISLAND Brief** (Linear doc) at the end of every session.
@@ -75,4 +75,4 @@ BASE_URL=https://deploy-preview-NN--the-island-beyon-survival.netlify.app npx pl
 With `?qa` the game exposes `window.__qa` (`state`, `scene`, `teleport`, `hour`, `view`, `mode`, `stick`, `look`, `interact`, `give`, `craft`, `use`, `place`, `nearestResource`, `save`, `saved`, `quality`, `survival`, `closePopups`). Scene links start a game in place: `?qa&scene=jungle&hour=18&view=first&mode=family`. Scenes: camp, beach, creek, estuary, jungle, fig, headland, lagoon, reef. `&at=x,z,yaw,pitch` starts at an exact spot; `&stats` shows the performance overlay (fps, draws, triangles). Players never see any of this without `?qa`.
 
 ## Architecture in one paragraph
-`core/Game.ts` creates and wires every system; systems never import Game. World geography is authored in `world/WorldData.ts` and baked once into a 2 m `Heightfield` that terrain rendering, collision, vegetation placement and ocean depth all read. Difficulty lives in `config/GameModes.ts`; graphics presets in `config/GraphicsSettings.ts`; items/recipes in `config/Items.ts`. Saves are versioned (`save/SaveSystem.ts`, `SAVE_VERSION`) in IndexedDB with localStorage fallback and a backup copy.
+`core/Game.ts` creates and wires every system; systems never import Game. World geography is authored in `world/WorldData.ts` and baked once (in a Web Worker, `world/BakeWorker.ts`) into a 2 m `Heightfield`. Everything else asks `world/World.ts` for ground height, creek distance and slope, so terrain rendering, collision, vegetation placement and ocean depth cannot disagree and later sectors can stream in behind the same interface. Difficulty lives in `config/GameModes.ts`; graphics presets in `config/GraphicsSettings.ts`; items/recipes in `config/Items.ts`. Saves are versioned (`save/SaveSystem.ts`, `SAVE_VERSION`) in IndexedDB with localStorage fallback and a backup copy.
