@@ -18,6 +18,19 @@ Medium went from 734–866k to 321–336k (−55 to −61%); Low from 502–553k
 - Guarded by `tests/performance.spec.js` (fails on the old build: 530k Low, 734k Medium).
 - Load time: impostor baking adds one off-screen render of two tree models at start-up (a few ms).
 
+### Real phones (BrowserStack, 2026-11-30, scene links, fps read from the in-game overlay after it settled)
+| Device | Preset | Scene | Old build (main) | This build |
+|---|---|---|---|---|
+| iPhone 15 · iOS 17 · Safari (recommended: Medium) | Medium @1.5× | camp / beach / jungle | jungle 55 fps @869k tris | 50 / 55 / 56 fps @338–354k tris |
+| Moto G71 5G (Snapdragon 695) · Android 11 · Chrome (recommended: Low) | Medium @1.5× | jungle | 38, 42, 41, 45 fps (≈42) | 47, 44, 45 fps (≈45) |
+
+What this says, honestly:
+- Every reading is above the 30 fps target, on both phones, even at Medium.
+- The triangle cut barely changes fps on these two phones (+0 on iPhone 15, ≈ +8% on the Moto). They are limited mostly by **pixels** (screen resolution × pixel ratio × leaf overdraw), not triangles. The cut buys headroom for older and cheaper phones and for the content still to come (more of the island, wildlife), and lowers memory and battery use.
+- The next real lever for mid-range phones is pixel cost: adaptive pixel ratio when fps drops, cheaper leaf shading. Logged as a follow-up.
+- Michael's own iPhone: plays smoothly by feel (2026-11-30).
+
+
 ## 2026-11-29 · build 0.1 (before MIC-97) · phone viewport 390×844 @3× · 10:00 game time
 | Preset | Scene | Draw calls | Triangles (incl. shadow pass) | Pixel ratio |
 |---|---|---|---|---|

@@ -2,7 +2,7 @@
 
 | # | Issue | Severity | Owner | Notes |
 |---|---|---|---|---|
-| 1 | Frame rate on phones not measured with numbers yet | Medium | Performance | 2026-11-30: full Phase 1 loop verified on real iPhones (Michael's phone + BrowserStack iPhone 15 / iOS 17); plays smoothly by feel. Add an on-screen fps readout and record numbers (MIC-94) |
+| 1 | Mid-range phones are pixel-bound (≈45 fps on a Moto G71 at Medium) | Low | Performance | Above the 30 fps target. Next lever: adaptive pixel ratio and cheaper leaf shading (see PERFORMANCE_REPORT) |
 | 3 | Player character is a placeholder | Medium | Character | CHAR-001 |
 | 4 | When a resource lies in the creek, "Pick up" hides "Drink" | Low | Gameplay | Step a metre away to drink |
 | 5 | Tree detail swaps (full ↔ lite at the near radius, lite ↔ impostor at the mid radius) can show a small pop | Low | Performance | Cross-fade later |
