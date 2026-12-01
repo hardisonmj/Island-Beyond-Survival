@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Test hooks, only with ?qa in the URL (players never see them). Same idea as Dino World:
 // tests and the UAT Specialist drive the real game through window.__qa.
 // Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
@@ -98,6 +99,33 @@ export function installQA(game: Game, ui: UI): void {
     closePopups: () => ui.closeModal(),
     /** Soundscape state: layer levels and how many birds, crickets and footsteps (by surface) have played. */
     audio: () => game.audio.stats(),
+    /** Rough triangle budget per top-level scene group (visible meshes × instances, before culling and shadows). */
+    triBreakdown: (detail?: string) => {
+      const out: Record<string, number> = {};
+      if (detail) {
+        game.scene.getObjectByName(detail)?.traverseVisible((o) => {
+          const m = o as THREE.InstancedMesh;
+          if (!m.isMesh || !m.geometry) return;
+          const tris = (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+          const key = m.name.replace(/_\d+_\d+$/, '');
+          out[key] = (out[key] ?? 0) + Math.round(tris * (m.isInstancedMesh ? m.count : 1));
+        });
+        return out;
+      }
+      for (const top of game.scene.children) {
+        let n = 0;
+        top.traverseVisible((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || !m.geometry) return;
+          const g = m.geometry;
+          const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+          const inst = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? (m as unknown as THREE.InstancedMesh).count : 1;
+          n += tris * inst;
+        });
+        if (n) out[top.name || top.type] = (out[top.name || top.type] ?? 0) + Math.round(n);
+      }
+      return out;
+    },
   };
   (window as unknown as { __qa: typeof api }).__qa = api;
 

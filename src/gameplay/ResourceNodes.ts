@@ -19,16 +19,22 @@ export class ResourceNodes {
   readonly group = new THREE.Group();
   readonly nodes: ResourceNode[] = [];
   private meshes = new Map<NodeKind, THREE.InstancedMesh>();
-  private indexInMesh = new Map<number, number>();
   /** node id -> game-clock second it respawns */
   private gone = new Map<number, number>();
   private grid = new Map<number, ResourceNode[]>();
   private m = new THREE.Matrix4();
+  private byKind = new Map<NodeKind, ResourceNode[]>();
+  /** Only nodes this close to the player are drawn: they are too small to see further away. */
+  private drawRadius = 85;
+  private lastX = Infinity;
+  private lastZ = Infinity;
+  private dirty = true;
 
   constructor(private hf: Heightfield, palms: { x: number; z: number }[]) {
     this.group.name = 'resources';
     this.place(palms);
     this.build();
+    this.refreshVisible(CLEARINGS[0].x, CLEARINGS[0].z); // the title screen looks at the crash camp
   }
 
   private ok(x: number, z: number): boolean {
@@ -101,28 +107,42 @@ export class ResourceNodes {
       coconut: [coconutGeo, new THREE.MeshStandardMaterial({ color: 0x6b5a2c, roughness: 0.8 })],
       fiber: [fiberGeo, new THREE.MeshLambertMaterial({ color: 0x4d6b2a })],
     };
-    const by = new Map<NodeKind, ResourceNode[]>();
-    for (const n of this.nodes) { if (!by.has(n.kind)) by.set(n.kind, []); by.get(n.kind)!.push(n); }
-    for (const [kind, list] of by) {
+    for (const n of this.nodes) { if (!this.byKind.has(n.kind)) this.byKind.set(n.kind, []); this.byKind.get(n.kind)!.push(n); }
+    for (const [kind, list] of this.byKind) {
       const [geo, mat] = mats[kind];
       const mesh = new THREE.InstancedMesh(geo, mat, list.length);
       mesh.name = `res_${kind}`;
       mesh.castShadow = kind !== 'frond';
       mesh.receiveShadow = true;
-      list.forEach((n, i) => { this.indexInMesh.set(n.id, i); this.setVisible(n, true, mesh); });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
+      mesh.count = 0;
+      mesh.frustumCulled = false; // only nodes around the player are written, see refreshVisible()
       this.meshes.set(kind, mesh);
       this.group.add(mesh);
     }
   }
 
-  private setVisible(n: ResourceNode, vis: boolean, mesh = this.meshes.get(n.kind)!): void {
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), n.rot);
-    this.m.compose(new THREE.Vector3(n.x, n.y, n.z), q, new THREE.Vector3().setScalar(vis ? n.s : 0));
-    mesh.setMatrixAt(this.indexInMesh.get(n.id)!, this.m);
-    mesh.instanceMatrix.needsUpdate = true;
+  /** Rewrite each kind's instances with the available nodes inside the draw radius. */
+  private refreshVisible(x: number, z: number): void {
+    const r2 = this.drawRadius * this.drawRadius;
+    const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
+    for (const [kind, list] of this.byKind) {
+      const mesh = this.meshes.get(kind)!;
+      let i = 0;
+      for (const n of list) {
+        if (this.gone.has(n.id)) continue;
+        const dx = n.x - x, dz = n.z - z;
+        if (dx * dx + dz * dz > r2) continue;
+        q.setFromAxisAngle(up, n.rot);
+        this.m.compose(pos.set(n.x, n.y, n.z), q, scl.setScalar(n.s));
+        mesh.setMatrixAt(i++, this.m);
+      }
+      mesh.count = i;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.lastX = x; this.lastZ = z; this.dirty = false;
   }
+
+
 
   isAvailable(id: number): boolean { return !this.gone.has(id); }
 
@@ -148,29 +168,28 @@ export class ResourceNodes {
 
   collect(n: ResourceNode, clock: number, respawnSec: number): ItemId {
     this.gone.set(n.id, clock + respawnSec);
-    this.setVisible(n, false);
+    this.dirty = true;
     return KIND_ITEM[n.kind];
   }
 
-  update(clock: number): void {
+  /** Respawn grown-back nodes and keep the drawn set centred on the player (x, z). */
+  update(clock: number, x: number, z: number): void {
     for (const [id, at] of this.gone) {
-      if (clock >= at) {
-        this.gone.delete(id);
-        this.setVisible(this.nodes[id - 1], true);
-      }
+      if (clock >= at) { this.gone.delete(id); this.dirty = true; }
     }
+    if (this.dirty || Math.hypot(x - this.lastX, z - this.lastZ) > 6) this.refreshVisible(x, z);
   }
 
   toJSON(): Record<number, number> { return Object.fromEntries(this.gone); }
 
   load(data: Record<string, number> | undefined): void {
-    for (const id of [...this.gone.keys()]) { this.gone.delete(id); this.setVisible(this.nodes[id - 1], true); }
+    this.gone.clear();
+    this.dirty = true;
     if (!data) return;
     for (const [k, v] of Object.entries(data)) {
       const n = this.nodes[Number(k) - 1];
       if (!n) continue;
       this.gone.set(n.id, v);
-      this.setVisible(n, false);
     }
   }
 

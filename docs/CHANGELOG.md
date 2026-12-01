@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Audio (MIC-100): footsteps change with the ground (sand, soil, rock, splashes in water); birds sing by day, more under the canopy; insects and crickets at night; Kahu Creek babbles when you're near it. All synthesised in the browser, no downloads. Tests added.
+- Performance (MIC-97): Medium now draws 321–336k triangles (was 734–866k), Low 166–279k (was 502–553k). Resources drawn only near the player; jungle trees beyond the mid radius are baked impostor cards; ocean grid is denser near you and coarser far away. Budget test added.
 - Fix (MIC-101): in the creek next to a stone or other pickup, a second 💧 Drink button appears beside ✋ (G on keyboard). The prompt shows both actions. Test added.
 - UAT PASS on real iPhones (2026-11-30): title → mode → game, joystick and look, gathering, crafting, building, view switch, save and continue.
 - Accessibility: every on-screen button now also responds to a plain click, so VoiceOver, keyboard Enter/Space and phone test automation can press them. Touch still fires instantly on finger-down, and a guard stops a tap from firing twice or pressing the next screen. Tests added.
