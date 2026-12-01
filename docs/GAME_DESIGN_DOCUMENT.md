@@ -46,7 +46,7 @@ Switchable any time from Pause without touching progress.
 - **Recipes:** Cordage = 3 fiber · Lean-to = 8 sticks + 6 fronds + 2 cordage · Campfire = 5 sticks + 6 stones.
 - **Shelter:** lean-to (placement preview, rotate, validity checks: wet, steep, blocked). Rest 1 h by day; sleep until dawn at night. Becomes the respawn point.
 - **Campfire:** light at night, energy recovery nearby, sit to pass time.
-- **Water:** creek drinkable; sea water refused.
+- **Water:** creek drinkable; sea water refused. When something can be picked up in the creek, Drink is offered as a second action (💧 button / G).
 - **World:** Wreck Coast sector, day/night (24 real minutes per day), swimming.
 
 ## Treehouse settlement (Phase 4 target)
