@@ -54,3 +54,6 @@ Modular pieces with snapping and structural support: platforms on giant trunks, 
 
 ## Controls
 Phone: floating left stick (rim = run), right-side drag look, pinch zoom, buttons Jump / Use / Run / Crouch / Bag, view toggle top-right. Desktop: WASD, mouse look (click to capture), Shift, C, Space, E, V, I, Esc, wheel zoom, R/F/Q in build mode.
+
+## Soundscape (first pass, MIC-100)
+Procedural Web Audio, no files: surf by distance to shore, wind with altitude (dampened under canopy), underwater bed, campfire crackle, creek babble within ~45 m of Kahu Creek, bird calls by day (more under the canopy), insect drone and crickets at night, footsteps chosen from the same sand/soil/rock blend the terrain is drawn with, splashes in water.
