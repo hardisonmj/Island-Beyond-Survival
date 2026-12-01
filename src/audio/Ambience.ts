@@ -109,16 +109,22 @@ export class Ambience {
     if (c.underwater) return;
     // bird calls by day: a few per minute on the beach, many under the canopy
     const birdRate = c.daylight * (0.08 + 0.42 * c.canopy); // calls per second
-    if (birdRate > 0.01 && now >= this.nextBird) {
-      if (this.nextBird > 0) this.bird(now + Math.random() * 0.2);
-      this.nextBird = now + (0.5 + Math.random()) / birdRate;
-    }
+    if (birdRate > 0.01) {
+      if (this.nextBird === 0) this.nextBird = now + 0.4 + Math.random() * 1.2; // first call soon after arriving
+      else if (now >= this.nextBird) {
+        this.bird(now + Math.random() * 0.2);
+        this.nextBird = now + (0.5 + Math.random()) / birdRate;
+      }
+    } else this.nextBird = 0;
     // crickets at night
     const cricketRate = Math.max(0, night - 0.3) * (0.6 + 1.4 * (1 - c.canopy * 0.4));
-    if (cricketRate > 0.01 && now >= this.nextCricket) {
-      if (this.nextCricket > 0) this.cricket(now + Math.random() * 0.1);
-      this.nextCricket = now + (0.4 + Math.random() * 0.8) / cricketRate;
-    }
+    if (cricketRate > 0.01) {
+      if (this.nextCricket === 0) this.nextCricket = now + 0.3 + Math.random() * 0.8;
+      else if (now >= this.nextCricket) {
+        this.cricket(now + Math.random() * 0.1);
+        this.nextCricket = now + (0.4 + Math.random() * 0.8) / cricketRate;
+      }
+    } else this.nextCricket = 0;
   }
 
   /** One footstep (or swim stroke on water). `loud` 0..1 scales with speed. */

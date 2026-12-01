@@ -33,17 +33,14 @@ test('birds sing by day under the canopy; insects and crickets take over at nigh
   await openGame(page);
   await qa(page, 'scene', 'jungle');
   await qa(page, 'hour', 10);
+  // calls are scheduled on the audio clock (real seconds); wait for the first ones
   const b0 = (await audio(page)).birds;
-  await page.waitForTimeout(9000); // real seconds: calls are scheduled on the audio clock
-  const day = await audio(page);
-  expect(day.birds - b0).toBeGreaterThan(0);
-  expect(day.layers.insects).toBeLessThan(0.01);
+  await expect.poll(async () => (await audio(page)).birds - b0, { timeout: 25_000 }).toBeGreaterThan(0);
+  expect((await audio(page)).layers.insects).toBeLessThan(0.01);
   await qa(page, 'hour', 23);
   const c0 = (await audio(page)).crickets;
-  await page.waitForTimeout(5000);
-  const night = await audio(page);
-  expect(night.layers.insects).toBeGreaterThan(0.03);
-  expect(night.crickets - c0).toBeGreaterThan(0);
+  await expect.poll(async () => (await audio(page)).crickets - c0, { timeout: 25_000 }).toBeGreaterThan(0);
+  expect((await audio(page)).layers.insects).toBeGreaterThan(0.03);
 });
 
 test('the creek babbles only near the creek', async ({ page }) => {
