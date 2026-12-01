@@ -21,3 +21,6 @@ Automated: Playwright in a phone-sized Chromium (390×844, touch, SwiftShader). 
 
 ## Manual UAT checklist (each PR touching gameplay)
 Play 5 minutes in each mode on a phone: walk to the jungle, pick up 10 items, craft cordage, build a lean-to, sleep, switch views 5×, pause → switch mode, quit → Continue.
+
+## Audio
+`tests/audio.spec.js` checks what the soundscape decides to play (`__qa.audio()`): footsteps by surface, birds by day, insects/crickets at night, creek only near the creek. Tests can't hear: a real-device listen by Michael is part of UAT for audio changes. The test browser runs with `--autoplay-policy=no-user-gesture-required` so the audio clock advances.

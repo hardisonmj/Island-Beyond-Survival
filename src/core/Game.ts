@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { EventBus } from './EventBus';
 import { Heightfield, shoreZ } from '../world/Heightfield';
-import { Terrain } from '../world/Terrain';
+import { Terrain, surfaceAt } from '../world/Terrain';
 import { Ocean, buildCreekWater } from '../world/Ocean';
 import { Environment, DAY_LENGTH_MINUTES } from '../world/Environment';
 import { Vegetation } from '../world/Vegetation';
@@ -23,7 +23,7 @@ import { MODES, type ModeConfig, type ModeId } from '../config/GameModes';
 import { ITEMS, type ItemId } from '../config/Items';
 import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../config/GraphicsSettings';
 import { SaveSystem, SAVE_VERSION, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
-import { Ambience } from '../audio/Ambience';
+import { Ambience, type Surface } from '../audio/Ambience';
 
 export interface Interaction {
   label: string;
@@ -70,6 +70,12 @@ export class Game {
   private frameTimes: number[] = [];
   private adaptTimer = 0;
   private autosaveTimer = 0;
+  /** metres walked since the last footstep */
+  private stepDist = 0;
+  private lastStepX = 0;
+  private lastStepZ = 0;
+  private stepColor = new THREE.Color();
+  private stepBlend = [0, 0, 0];
   private last = performance.now();
   private baseFogColor = new THREE.Color();
 
@@ -414,13 +420,38 @@ export class Game {
     this.autosaveTimer += dt;
     if (this.autosaveTimer > 30) { this.autosaveTimer = 0; void this.save(); }
     const p = this.player.pos;
+    const inland = shoreZ(p.x) - p.z;
     this.audio.update(this.time, {
-      shoreDist: Math.abs(shoreZ(p.x) - p.z),
+      shoreDist: Math.abs(inland),
       underwater: this.cam.underwater.active,
       altitude: p.y,
       nearFire,
       daylight: this.env.daylight,
+      canopy: Math.min(1, Math.max(0, (inland - 70) / 90)),
+      creekDist: this.hf.creekDist(p.x, p.z),
     });
+    this.footsteps();
+  }
+
+  /** Footsteps by surface (or swim strokes), timed by distance walked so they match the stride. */
+  private footsteps(): void {
+    const p = this.player.pos, pl = this.player;
+    const moved = Math.hypot(p.x - this.lastStepX, p.z - this.lastStepZ);
+    this.lastStepX = p.x; this.lastStepZ = p.z;
+    if (moved > 5) { this.stepDist = 0; return; } // teleport or respawn, not a step
+    if (!(pl.grounded || pl.swimming) || pl.speed < 0.5) return;
+    this.stepDist += moved;
+    const stride = pl.swimming ? 2.2 : pl.speed > 4.5 ? 1.7 : pl.crouching ? 0.9 : 1.3;
+    if (this.stepDist < stride) return;
+    this.stepDist = 0;
+    let surface: Surface;
+    if (pl.swimming || this.player.waterLevelAt(p.x, p.z) > this.hf.height(p.x, p.z) + 0.05) surface = 'water';
+    else {
+      surfaceAt(this.hf, p.x, p.z, this.stepColor, this.stepBlend);
+      const [sand, soil, rock] = this.stepBlend;
+      surface = rock > sand && rock > soil ? 'rock' : sand >= soil ? 'sand' : 'soil';
+    }
+    this.audio.footstep(surface, pl.crouching ? 0.3 : Math.min(1, 0.4 + pl.speed / 9));
   }
 
   /** Behind the title menu: slow drift so the island is alive. */
