@@ -96,6 +96,7 @@ export class Game {
     this.scene.add(this.ocean.mesh, buildCreekWater(this.hf));
     onProgress(0.55, 'Growing the jungle');
     this.vegetation = new Vegetation(this.hf, this.colliders);
+    this.vegetation.bakeImpostors(this.renderer);
     this.scene.add(this.vegetation.group);
     this.scene.add(buildProps(this.hf, this.colliders));
     onProgress(0.8, 'Washing up supplies');
@@ -178,7 +179,7 @@ export class Game {
     this.renderScale = 1;
     this.renderer.shadowMap.enabled = p.shadows;
     this.env.setShadows(p.shadows, p.shadowMapSize, p.shadowRadius);
-    this.vegetation.setDensity(p.vegetationDensity, p.nearRadius);
+    this.vegetation.setDensity(p.vegetationDensity, p.nearRadius, p.midRadius);
     this.terrain.setDetailDistance(p.terrainDetailDistance);
     this.env.setViewDistance(p.viewDistance);
     this.ocean.setQuality(p.waterDetail);
@@ -407,7 +408,7 @@ export class Game {
     this.survival.update(dt, this.mode, { sprinting: inp.sprinting && this.player.speed > 4.5, nearFire, swimming: this.player.swimming });
     if (this.survival.downed) this.handleDowned();
 
-    this.resources.update(this.clock);
+    this.resources.update(this.clock, this.player.pos.x, this.player.pos.z);
     this.env.update(dt, this.player.pos);
 
     this.autosaveTimer += dt;

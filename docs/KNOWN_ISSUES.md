@@ -2,10 +2,9 @@
 
 | # | Issue | Severity | Owner | Notes |
 |---|---|---|---|---|
-| 1 | Frame rate on phones not measured with numbers yet | Medium | Performance | 2026-11-30: full Phase 1 loop verified on real iPhones (Michael's phone + BrowserStack iPhone 15 / iOS 17); plays smoothly by feel. Add an on-screen fps readout and record numbers (MIC-94) |
-| 2 | Triangle count above MEDIUM budget (734–866k) | Medium | Performance | Far-tree impostors + ocean LOD ring |
+| 1 | Mid-range phones are pixel-bound (≈45 fps on a Moto G71 at Medium) | Low | Performance | Above the 30 fps target. Next lever: adaptive pixel ratio and cheaper leaf shading (see PERFORMANCE_REPORT) |
 | 3 | Player character is a placeholder | Medium | Character | CHAR-001 |
-| 5 | Lite-to-full tree swap is visible as a small pop at ~40–100 m | Low | Performance | Cross-fade later |
+| 5 | Tree detail swaps (full ↔ lite at the near radius, lite ↔ impostor at the mid radius) can show a small pop | Low | Performance | Cross-fade later |
 | 6 | Anti-aliasing change needs a reload | Low | Architect | WebGL context limitation; the game says so |
 | 7 | Mouse capture needs a click first on desktop | Low | UI-UX | Browser rule |
 | 8 | Main-thread world baking (~0.5 s) at load | Low | Architect | Move to a worker with sector streaming |
