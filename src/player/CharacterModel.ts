@@ -16,7 +16,7 @@ const FADE = 0.22;   // seconds to cross-fade between clips
 
 /** Metres per second each locomotion clip covers at timeScale 1 (measured from the library's root-motion files). */
 const NATURAL = { Walk_Loop: 0.97, Jog_Fwd_Loop: 5.36, Sprint_Loop: 8.25, Crouch_Fwd_Loop: 0.75, Swim_Fwd_Loop: 2.18 } as const;
-const ONCE = new Set(['Jump_Start', 'Jump_Land', 'Interact', 'PickUp_Table']);
+const ONCE = new Set(['Jump_Start', 'Jump_Land', 'Interact', 'Fixing_Kneeling']);
 
 export type OneShot = 'pickup' | 'interact';
 
@@ -75,8 +75,8 @@ export class CharacterModel {
   /** Short full-body gesture while standing still (gathering, using something). Ignored while moving, in the air or in water. */
   playOnce(kind: OneShot): void {
     if (!this.mixer) return;
-    this.oneShotName = kind === 'pickup' ? 'PickUp_Table' : 'Interact';
-    this.oneShotTimer = kind === 'pickup' ? 0.8 : 1.6;
+    this.oneShotName = kind === 'pickup' ? 'Fixing_Kneeling' : 'Interact';
+    this.oneShotTimer = kind === 'pickup' ? 1.3 : 1.6;
     this.oneShotPending = true;
   }
   private oneShotPending = false;
@@ -98,7 +98,7 @@ export class CharacterModel {
     if (this.wasAirborne && !air && !a.swimming) this.landTimer = 0.3;
     this.wasAirborne = air;
     this.landTimer = Math.max(0, this.landTimer - a.dt);
-    const still = a.grounded && !a.swimming && a.speed < 0.6;
+    const still = a.grounded && !a.swimming && a.speed < 2.5;
     if (this.oneShotPending) { this.oneShotPending = false; if (!still) this.oneShotTimer = 0; }
     this.oneShotTimer = Math.max(0, this.oneShotTimer - a.dt);
     if (!still) this.oneShotTimer = 0;
@@ -112,7 +112,7 @@ export class CharacterModel {
     } else if (this.landTimer > 0) {
       this.play('Jump_Land', 1.4);
     } else if (this.oneShotTimer > 0) {
-      this.play(this.oneShotName, 1);
+      this.play(this.oneShotName, this.oneShotName === 'Fixing_Kneeling' ? 2.2 : 1);
     } else if (a.crouching) {
       if (s > 0.3) this.play('Crouch_Fwd_Loop', clamp(s / NATURAL.Crouch_Fwd_Loop, 0.7, 1.7)); else this.play('Crouch_Idle_Loop', 1);
     } else {

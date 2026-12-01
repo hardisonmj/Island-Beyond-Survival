@@ -17,6 +17,8 @@ test('gather → craft cordage → craft and place lean-to → rest', async ({ p
     await waitGame(page, 0.3);
     const s1 = await state(page);
     if ((s1.inventory[kind] ?? 0) > (s0.inventory[kind] ?? 0)) picked++;
+    // the castaway kneels to gather (once the production model has loaded; the fallback body has no clips)
+    if (kind === 'stick' && s1.character.kind === 'glb') expect(s1.character.clip).toBe('Fixing_Kneeling');
   }
   expect(picked).toBe(3);
 
