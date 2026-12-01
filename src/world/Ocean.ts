@@ -22,6 +22,7 @@ const vertex = /* glsl */ `
   uniform float uWaveScale;
   varying vec3 vWorld;
   varying float vDepth;
+  varying float vWash;
   void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
     vec2 uv = (w.xz + uHalf) / (2.0 * uHalf);
@@ -31,6 +32,12 @@ const vertex = /* glsl */ `
     w.y += swellAmp * (0.35 * sin(dot(w.xz, vec2(0.031, 0.052)) + uTime * 0.9)
                     + 0.22 * sin(dot(w.xz, vec2(-0.047, 0.029)) + uTime * 1.3)
                     + 0.12 * sin(dot(w.xz, vec2(0.083, -0.061)) + uTime * 1.9));
+    // Swash: near the shore the water edge runs up the beach and back, staggered along the coast.
+    float phase = uTime * 0.75 + dot(w.xz, vec2(0.045, 0.021));
+    float wash = 0.5 + 0.5 * sin(phase);
+    wash = wash * wash; // quick run-up, slower draw-back
+    w.y += uWaveScale * 0.16 * (1.0 - smoothstep(0.0, 1.6, depth)) * wash;
+    vWash = wash;
     vWorld = w.xyz;
     vDepth = depth;
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -48,6 +55,7 @@ const fragment = /* glsl */ `
   uniform float uDetail;
   varying vec3 vWorld;
   varying float vDepth;
+  varying float vWash;
 
   vec2 waveGrad(vec2 p, float t) {
     vec2 g = vec2(0.0);
@@ -95,6 +103,9 @@ const fragment = /* glsl */ `
     // shore foam and reef breakers
     float n = vnoise(vWorld.xz * 0.35 + uTime * 0.25) * 0.6 + vnoise(vWorld.xz * 1.3 - uTime * 0.4) * 0.4;
     float shore = smoothstep(0.9, 0.05, vDepth) * (0.55 + 0.45 * sin(uTime * 1.6 - vDepth * 9.0 + n * 3.0));
+    // the swash line: bright foam at the very edge while the water runs up, thinning as it draws back
+    float lap = smoothstep(0.35, 0.0, vDepth) * (0.25 + 0.95 * vWash) * smoothstep(0.25, 0.55, n + 0.15);
+    shore = max(shore * (0.65 + 0.5 * vWash), lap);
     float reef = smoothstep(2.2, 1.2, vDepth) * smoothstep(0.8, 1.4, vDepth) * smoothstep(0.55, 0.8, n);
     float foam = clamp(max(shore * smoothstep(0.35, 0.6, n + 0.2), reef), 0.0, 1.0);
     col = mix(col, vec3(0.95) * (ambient + uSunColor * 0.5), foam * 0.85);
@@ -166,6 +177,7 @@ export class Ocean {
   update(time: number, camPos: THREE.Vector3, light: OceanLighting): void {
     const u = this.material.uniforms;
     u.uTime.value = time;
+    creekUniforms.uTime.value = time;
     u.uSunDir.value.copy(light.sunDir);
     u.uSunColor.value.copy(light.sunColor);
     u.uZenith.value.copy(light.zenith);
@@ -201,8 +213,50 @@ export function buildCreekWater(hf: Heightfield): THREE.Mesh {
   g.setIndex(idx);
   g.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ color: 0x3d6f6a, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+  addCreekFlow(mat);
   const m = new THREE.Mesh(g, mat);
   m.name = 'creek-water';
   m.renderOrder = 1;
   return m;
+}
+
+/** Time for the creek's flow animation; Ocean.update advances it. */
+export const creekUniforms = { uTime: { value: 0 } };
+
+/**
+ * Moving water for Kahu Creek on top of the standard material: ripples and pale streaks travel downstream
+ * (uv.y runs source → mouth), with broken foam along the banks.
+ */
+function addCreekFlow(mat: THREE.MeshStandardMaterial): void {
+  mat.defines = { ...(mat.defines ?? {}), USE_UV: '' };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = creekUniforms.uTime;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uTime;
+        float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float cNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(cHash(i), cHash(i + vec2(1, 0)), u.x), mix(cHash(i + vec2(0, 1)), cHash(i + vec2(1, 1)), u.x), u.y);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float across = abs(vUv.x - 0.5) * 2.0;                       // 0 mid-stream, 1 at the bank
+        vec2 fp = vec2(vUv.x * 6.0, vUv.y * 1.6 - uTime * 0.45);      // long streaks drifting downstream
+        float n1 = cNoise(fp);
+        float n2 = cNoise(fp * 2.3 + vec2(5.2, -uTime * 0.7));
+        float streak = smoothstep(0.62, 0.8, n1 * 0.65 + n2 * 0.35) * (1.0 - across);
+        float bank = smoothstep(0.72, 0.98, across) * (0.5 + 0.5 * n2);
+        float foam = clamp(max(bank, streak * 0.55), 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.85, 1.12, n1), vec3(0.86, 0.92, 0.9), foam * 0.7);
+        diffuseColor.a = mix(diffuseColor.a, 0.95, foam);`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        {
+          vec2 fq = vec2(vUv.x * 6.0, vUv.y * 8.0 - uTime * 1.6);
+          float h0 = cNoise(fq);
+          vec2 grad = vec2(cNoise(fq + vec2(0.05, 0.0)) - h0, cNoise(fq + vec2(0.0, 0.05)) - h0) / 0.05;
+          normal = normalize(normal + vec3(grad, 0.0) * 0.06);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'creek-flow';
 }

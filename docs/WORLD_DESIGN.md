@@ -83,3 +83,4 @@ Local coordinates (origin at sector centre, world (−1888, 1512)). Sector spans
 
 ## 4. Change log
 - 2026-11-29 — v1: island concept, region map, Wreck Coast sector authored and implemented.
+- 2026-11-30 — Water look: Kahu Creek flows toward its mouth with bank foam; shoreline swash on all beaches (no geography change).

@@ -2,6 +2,7 @@
 // Reads game state each frame; changes game state only through Game's public methods.
 
 import type { Game } from '../core/Game';
+import { itemIcon } from './Icons';
 import { ITEMS, RECIPES, type ItemId } from '../config/Items';
 import { MODES, type ModeId } from '../config/GameModes';
 import { PRESETS, type Quality } from '../config/GraphicsSettings';
@@ -325,7 +326,7 @@ export class UI {
       const grid = h('div', 'grid');
       for (const [id, n] of items) {
         const def = ITEMS[id];
-        const cell = h('div', 'item', `<div class="ic">${def.icon}</div><div class="nm">${def.name}</div><div class="ct">×${n}</div>`);
+        const cell = h('div', 'item', `<div class="ic">${itemIcon(id)}</div><div class="nm">${def.name}</div><div class="ct">×${n}</div>`);
         const actionLabel = def.food ? 'Eat' : def.placeable ? 'Place' : '';
         if (actionLabel) {
           const b = h('button', 'btn tiny primary', actionLabel);
@@ -343,9 +344,9 @@ export class UI {
         const ok = canCraft(r, g.inventory, g.mode);
         const reqs = Object.entries(cost).map(([id, n]) => {
           const have = g.inventory.count(id as ItemId);
-          return `<span class="req ${have >= (n as number) ? 'ok' : ''}">${ITEMS[id as ItemId].icon} ${have}/${n}</span>`;
+          return `<span class="req ${have >= (n as number) ? 'ok' : ''}" title="${ITEMS[id as ItemId].name}">${itemIcon(id as ItemId)} ${have}/${n}</span>`;
         }).join('');
-        const row = h('div', 'recipe', `<div class="ic">${def.icon}</div><div class="info"><b>${def.name}</b><div class="reqs">${reqs}</div><small>${r.hint}</small></div>`);
+        const row = h('div', 'recipe', `<div class="ic">${itemIcon(def.id)}</div><div class="info"><b>${def.name}</b><div class="reqs">${reqs}</div><small>${r.hint}</small></div>`);
         const b = h('button', `btn ${ok ? 'primary' : 'disabled'}`, 'Craft');
         tapButton(b, () => {
           const err = g.craft(r.id);
