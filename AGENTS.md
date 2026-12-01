@@ -63,7 +63,7 @@ BASE_URL=https://deploy-preview-NN--the-island-beyon-survival.netlify.app npx pl
 ```
 
 ## QA hooks and scene links
-With `?qa` the game exposes `window.__qa` (`state`, `scene`, `teleport`, `hour`, `view`, `mode`, `stick`, `look`, `interact`, `give`, `craft`, `use`, `place`, `nearestResource`, `save`, `saved`, `quality`, `survival`, `closePopups`). Scene links start a game in place: `?qa&scene=jungle&hour=18&view=first&mode=family`. Scenes: camp, beach, creek, estuary, jungle, fig, headland, lagoon, reef. Players never see any of this without `?qa`.
+With `?qa` the game exposes `window.__qa` (`state`, `scene`, `teleport`, `hour`, `view`, `mode`, `stick`, `look`, `interact`, `give`, `craft`, `use`, `place`, `nearestResource`, `save`, `saved`, `quality`, `survival`, `closePopups`). Scene links start a game in place: `?qa&scene=jungle&hour=18&view=first&mode=family`. Scenes: camp, beach, creek, estuary, jungle, fig, headland, lagoon, reef. `&at=x,z,yaw,pitch` starts at an exact spot; `&stats` shows the performance overlay (fps, draws, triangles). Players never see any of this without `?qa`.
 
 ## Architecture in one paragraph
 `core/Game.ts` creates and wires every system; systems never import Game. World geography is authored in `world/WorldData.ts` and baked once into a 2 m `Heightfield` that terrain rendering, collision, vegetation placement and ocean depth all read. Difficulty lives in `config/GameModes.ts`; graphics presets in `config/GraphicsSettings.ts`; items/recipes in `config/Items.ts`. Saves are versioned (`save/SaveSystem.ts`, `SAVE_VERSION`) in IndexedDB with localStorage fallback and a backup copy.

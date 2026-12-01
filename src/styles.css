@@ -138,6 +138,8 @@ body.touch .actions, .touch-ui .actions { display: block; }
 .act.sprint { right: 10px; bottom: 92px; }
 .act.crouch { right: 72px; bottom: 96px; }
 .act.bag { right: 140px; bottom: 90px; }
+/* Second action beside Use (e.g. Drink while a stone lies in the creek). Kept clear of the joystick zone. */
+.act.alt { right: 164px; bottom: 14px; width: 48px; height: 48px; background: rgba(110, 180, 230, 0.85); color: #06202e; border-color: transparent; }
 .act.active { background: rgba(127, 209, 139, 0.75); color: #0d2210; }
 .hud.building .actions .use, .hud.building .actions .jump { opacity: 0.25; pointer-events: none; }
 .joy-base { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,255,255,.25); opacity: 0; transition: opacity 0.15s; pointer-events: none; }

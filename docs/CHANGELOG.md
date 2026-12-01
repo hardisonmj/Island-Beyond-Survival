@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Art pass (MIC-102): Kahu Creek flows (streaks drift downstream, foam along the banks); waves wash up the beach and back with a moving foam line; original SVG item icons replace emoji. Art direction written down in docs/ART_DIRECTION.md.
+- Fix (MIC-101): in the creek next to a stone or other pickup, a second 💧 Drink button appears beside ✋ (G on keyboard). The prompt shows both actions. Test added.
 - UAT PASS on real iPhones (2026-11-30): title → mode → game, joystick and look, gathering, crafting, building, view switch, save and continue.
 - Accessibility: every on-screen button now also responds to a plain click, so VoiceOver, keyboard Enter/Space and phone test automation can press them. Touch still fires instantly on finger-down, and a guard stops a tap from firing twice or pressing the next screen. Tests added.
 - Fix: in Family mode the objective tracker overlapped the controls hint and other messages on phones. Messages now sit below the stats and objective. Found in real-iPhone UAT (iPhone 15, iOS 17). Test added.
