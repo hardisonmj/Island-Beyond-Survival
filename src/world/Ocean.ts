@@ -153,8 +153,7 @@ export class Ocean {
         uFogDensity: { value: 0.002 },
       },
     });
-    const geo = new THREE.PlaneGeometry(3200, 3200, 160, 160);
-    geo.rotateX(-Math.PI / 2);
+    const geo = oceanGeometry(3200, 112);
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.name = 'ocean';
     this.mesh.frustumCulled = false;
@@ -174,6 +173,36 @@ export class Ocean {
     u.uFogDensity.value = light.fogDensity;
     this.mesh.position.set(Math.round(camPos.x / this.snap) * this.snap, 0, Math.round(camPos.z / this.snap) * this.snap);
   }
+}
+
+/**
+ * Ocean grid that is fine near the camera and coarse far away (the mesh follows the camera).
+ * Each axis maps u ∈ [-1, 1] to x = half · (0.3u + 0.7u³): about 9 m spacing at the centre (the old
+ * uniform grid had 20 m) growing to about 75 m at the horizon, where fog hides it. 112² cells ≈ 25k
+ * triangles instead of 51k.
+ */
+function oceanGeometry(size: number, segments: number): THREE.BufferGeometry {
+  const half = size / 2;
+  const warp = (u: number) => half * (0.3 * u + 0.7 * u * u * u);
+  const pos: number[] = [], uv: number[] = [], nrm: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= segments; j++) {
+    const z = warp((j / segments) * 2 - 1);
+    for (let i = 0; i <= segments; i++) {
+      const x = warp((i / segments) * 2 - 1);
+      pos.push(x, 0, z); nrm.push(0, 1, 0); uv.push(i / segments, 1 - j / segments);
+    }
+  }
+  const row = segments + 1;
+  for (let j = 0; j < segments; j++) for (let i = 0; i < segments; i++) {
+    const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
 }
 
 /** Kahu Creek water ribbon following the authored channel. */

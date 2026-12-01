@@ -1,10 +1,15 @@
 // Procedural vegetation distribution over the handcrafted terrain (allowed by the directive:
 // geography is authored, plant placement is rule-based and seeded so it's identical everywhere).
 //
-// Streaming / LOD design (mobile first):
-//  • Far: every tree exists as a cheap "lite" instance inside 256 m cells; whole cells hide past view distance.
-//  • Near: a pool of full-detail instances is rebuilt around the player every few metres. Those trees are
-//    hidden in the lite cells (scaled to zero), so nothing draws twice. Only the near pool casts shadows.
+// Streaming / LOD design (mobile first), three tiers for trees:
+//  • Far: every jungle tree exists as an impostor (two crossed cards showing a picture of its lite model,
+//    baked once at start-up) inside 256 m cells; whole cells hide past view distance. Palms, rocks and the
+//    Old Fig keep their lite model in the cells: palm trunks are too thin to survive as a small picture,
+//    and the palm skyline is what the coast looks like.
+//  • Mid: a pool of lite instances is rebuilt around the player (mid radius, per graphics preset).
+//  • Near: a pool of full-detail instances is rebuilt around the player every few metres.
+//    Trees in the near or mid pool are hidden in the cells (scaled to zero), so nothing draws twice.
+//    Only the near pool casts shadows.
 //  • Small plants (grass, ferns, bushes) exist only in the near pool.
 //  • Density (graphics setting) thins plants by a stable per-plant rank, and colliders follow it.
 
@@ -14,6 +19,7 @@ import { SECTOR, CLEARINGS, LANDMARKS } from './WorldData';
 import { Colliders } from './Colliders';
 import { mulberry32, smoothstep } from '../util/noise';
 import * as Geo from './VegetationGeometry';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { palmFrondTexture, leafClusterTexture, fernTexture, grassTexture, barkTexture } from './Textures';
 
 const CELL = 256;
@@ -44,7 +50,8 @@ function windify<T extends THREE.Material>(mat: T, strength: number, pivotY = 0)
 }
 
 interface Part { geo: THREE.BufferGeometry; mat: THREE.Material; shadow: boolean }
-interface Spec { id: string; full: Part[]; lite?: Part[]; colliderR: number; colliderH: number; small: boolean; alwaysKeep: boolean }
+interface Spec { id: string; full: Part[]; lite?: Part[]; far?: Part[]; colliderR: number; colliderH: number; small: boolean; alwaysKeep: boolean }
+interface ImpostorJob { rt: THREE.WebGLRenderTarget; parts: Part[]; halfW: number; y0: number; y1: number }
 interface Placement { x: number; y: number; z: number; rot: number; s: number; rank: number; cell: number; idx: number }
 
 interface CellBatch { center: THREE.Vector3; meshes: { mesh: THREE.InstancedMesh; spec: string }[] }
@@ -67,9 +74,12 @@ export class Vegetation {
   private grid = new Map<string, Map<number, Placement[]>>(); // spec -> grid key -> placements
   private cells: CellBatch[] = [];
   private pools = new Map<string, Pool>();
+  private midPools = new Map<string, Pool>();
   private hiddenInLite = new Map<Placement, string>();
+  private impostorJobs: ImpostorJob[] = [];
   private density = 1;
   private nearRadius = 70;
+  private midRadius = 150;
   private lastRefresh = new THREE.Vector3(1e9, 0, 1e9);
   readonly palmSpots: { x: number; z: number }[] = [];
   readonly treeSpots: { x: number; z: number }[] = [];
@@ -101,14 +111,15 @@ export class Vegetation {
       this.specs.set(id, { id, full, lite, colliderR, colliderH, small, alwaysKeep });
     for (let v = 0; v < 2; v++) {
       const p = Geo.palmGeometry(100 + v * 17), l = Geo.palmGeometry(100 + v * 17, true);
-      add(`palm${v}`, [{ geo: p.trunk!, mat: palmBark, shadow: true }, { geo: p.leaves!, mat: frond, shadow: true }], 0.3, p.height,
-        [{ geo: l.trunk!, mat: palmBark, shadow: false }, { geo: l.leaves!, mat: frond, shadow: false }]);
+      const lite: Part[] = [{ geo: l.trunk!, mat: palmBark, shadow: false }, { geo: l.leaves!, mat: frond, shadow: false }];
+      add(`palm${v}`, [{ geo: p.trunk!, mat: palmBark, shadow: true }, { geo: p.leaves!, mat: frond, shadow: true }], 0.3, p.height, lite);
     }
     for (let v = 0; v < 2; v++) {
       const t = Geo.jungleTreeGeometry(200 + v * 31), l = Geo.jungleTreeGeometry(200 + v * 31, 1, true);
       const leafMat = v ? canopyDark : canopy;
-      add(`jungle${v}`, [{ geo: t.trunk!, mat: jungleBark, shadow: true }, { geo: t.leaves!, mat: leafMat, shadow: true }], t.trunkRadius, t.height,
-        [{ geo: l.trunk!, mat: jungleBark, shadow: false }, { geo: l.leaves!, mat: leafMat, shadow: false }]);
+      const lite: Part[] = [{ geo: l.trunk!, mat: jungleBark, shadow: false }, { geo: l.leaves!, mat: leafMat, shadow: false }];
+      add(`jungle${v}`, [{ geo: t.trunk!, mat: jungleBark, shadow: true }, { geo: t.leaves!, mat: leafMat, shadow: true }], t.trunkRadius, t.height, lite);
+      this.specs.get(`jungle${v}`)!.far = this.makeImpostor(lite);
     }
     const fig = Geo.jungleTreeGeometry(777, 2.2), figL = Geo.jungleTreeGeometry(777, 2.2, true);
     add('giant', [{ geo: fig.trunk!, mat: jungleBark, shadow: true }, { geo: fig.leaves!, mat: canopyDark, shadow: true }], fig.trunkRadius, fig.height,
@@ -118,6 +129,61 @@ export class Vegetation {
     add('bush', [{ geo: Geo.bushGeometry(5).leaves!, mat: bush, shadow: false }], 0, 0, undefined, true);
     add('fern', [{ geo: Geo.fernGeometry(6).leaves!, mat: fern, shadow: false }], 0, 0, undefined, true);
     add('grass', [{ geo: Geo.grassGeometry().leaves!, mat: grass, shadow: false }], 0, 0, undefined, true);
+  }
+
+  /** Two crossed cards textured with a side view of the lite model; the picture is drawn by bakeImpostors(). */
+  private makeImpostor(lite: Part[]): Part[] {
+    const box = new THREE.Box3();
+    for (const p of lite) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox!); }
+    const halfW = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
+    const y0 = box.min.y, y1 = box.max.y;
+    const rt = new THREE.WebGLRenderTarget(128, 256, { depthBuffer: true });
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    rt.texture.generateMipmaps = true;
+    rt.texture.minFilter = THREE.LinearMipmapLinearFilter;
+    this.impostorJobs.push({ rt, parts: lite, halfW, y0, y1 });
+    const a = new THREE.PlaneGeometry(halfW * 2, y1 - y0);
+    a.translate(0, (y0 + y1) / 2, 0);
+    const b = a.clone().rotateY(Math.PI / 2);
+    const geo = mergeGeometries([a, b])!;
+    // Light the cards like a canopy seen from afar (from above), not like flat walls.
+    const n = geo.getAttribute('normal') as THREE.BufferAttribute;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    // Lower alpha cut-off: mipmapped alpha thins out with distance, which would leave gaps in the far canopy.
+    const mat = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.3, side: THREE.DoubleSide });
+    return [{ geo, mat, shadow: false }];
+  }
+
+  /** Draw each impostor's picture once. Call after the renderer exists (Game does this at start-up). */
+  bakeImpostors(renderer: THREE.WebGLRenderer): void {
+    const scene = new THREE.Scene();
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+    const prevTarget = renderer.getRenderTarget();
+    const prevColor = renderer.getClearColor(new THREE.Color());
+    const prevAlpha = renderer.getClearAlpha();
+    const prevShadow = renderer.shadowMap.enabled;
+    renderer.shadowMap.enabled = false;
+    for (const job of this.impostorJobs) {
+      scene.clear();
+      for (const part of job.parts) {
+        const src = part.mat as THREE.MeshLambertMaterial;
+        // Unlit copy: the picture stores the albedo; the cards are lit by the scene like any other leaf.
+        const mat = new THREE.MeshBasicMaterial({ map: src.map, color: src.color, alphaTest: src.alphaTest || 0, side: THREE.DoubleSide });
+        scene.add(new THREE.Mesh(part.geo, mat));
+      }
+      cam.left = -job.halfW; cam.right = job.halfW; cam.bottom = job.y0; cam.top = job.y1;
+      cam.position.set(0, 0, 200);
+      cam.lookAt(0, 0, 0);
+      cam.updateProjectionMatrix();
+      renderer.setRenderTarget(job.rt);
+      renderer.setClearColor(0x3d5230, 0); // leaf-coloured, fully transparent: no dark fringe when mipmapped
+      renderer.clear();
+      renderer.render(scene, cam);
+      scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) (m.material as THREE.Material).dispose(); });
+    }
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevColor, prevAlpha);
+    renderer.shadowMap.enabled = prevShadow;
   }
 
   private cleared(x: number, z: number): boolean {
@@ -194,12 +260,13 @@ export class Vegetation {
       const idx = cj * NCELL + ci;
       const batch: CellBatch = { center: new THREE.Vector3(-SECTOR.half + (ci + 0.5) * CELL, 0, -SECTOR.half + (cj + 0.5) * CELL), meshes: [] };
       for (const [id, spec] of this.specs) {
-        if (!spec.lite) continue;
+        const cellParts = spec.far ?? spec.lite;
+        if (!cellParts) continue;
         const list = this.placements.get(id)![idx];
         if (!list.length) continue;
-        for (const part of spec.lite) {
+        for (const part of cellParts) {
           const mesh = new THREE.InstancedMesh(part.geo, part.mat, list.length);
-          mesh.name = `veg_${id}_lite_${ci}_${cj}`;
+          mesh.name = `veg_${id}_${spec.far ? 'far' : 'lite'}_${ci}_${cj}`;
           mesh.receiveShadow = true;
           batch.meshes.push({ mesh, spec: id });
           this.group.add(mesh);
@@ -210,12 +277,16 @@ export class Vegetation {
     for (const [id, spec] of this.specs) {
       const meshes = spec.full.map((part) => this.makePoolMesh(id, part, 64));
       this.pools.set(id, { spec, meshes, capacity: 64 });
+      if (spec.far && spec.lite) {
+        const mid = spec.lite.map((part) => this.makePoolMesh(id, part, 256, 'mid'));
+        this.midPools.set(id, { spec, meshes: mid, capacity: 256 });
+      }
     }
   }
 
-  private makePoolMesh(id: string, part: Part, capacity: number): THREE.InstancedMesh {
+  private makePoolMesh(id: string, part: Part, capacity: number, tier: 'near' | 'mid' = 'near'): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(part.geo, part.mat, capacity);
-    mesh.name = `veg_${id}_near`;
+    mesh.name = `veg_${id}_${tier}`;
     mesh.count = 0;
     mesh.castShadow = part.shadow;
     mesh.receiveShadow = true;
@@ -248,47 +319,69 @@ export class Vegetation {
     }
   }
 
-  /** Fill the full-detail pool around (x, z) and hide those trees in the lite cells. */
+  /** Placements of a spec within [r0, r1) metres of (x, z) that survive the density setting. */
+  private within(id: string, spec: Spec, x: number, z: number, r0: number, r1: number): Placement[] {
+    const g = this.grid.get(id)!;
+    const found: Placement[] = [];
+    const gx0 = Math.floor((x - r1 + SECTOR.half) / GRID), gx1 = Math.floor((x + r1 + SECTOR.half) / GRID);
+    const gz0 = Math.floor((z - r1 + SECTOR.half) / GRID), gz1 = Math.floor((z + r1 + SECTOR.half) / GRID);
+    for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) {
+      const a = g.get(gx * 1000 + gz);
+      if (!a) continue;
+      for (const p of a) {
+        if (!this.kept(spec, p)) continue;
+        const d2 = (p.x - x) ** 2 + (p.z - z) ** 2;
+        if (d2 < r1 * r1 && d2 >= r0 * r0) found.push(p);
+      }
+    }
+    return found;
+  }
+
+  /** Write placements into a pool, growing it if needed. */
+  private fillPool(id: string, pool: Pool, parts: Part[], found: Placement[], tier: 'near' | 'mid'): void {
+    if (found.length > pool.capacity) {
+      const cap = Math.ceil(found.length * 1.3);
+      pool.meshes.forEach((m) => { this.group.remove(m); m.dispose(); });
+      pool.meshes = parts.map((part) => this.makePoolMesh(id, part, cap, tier));
+      pool.capacity = cap;
+    }
+    for (const mesh of pool.meshes) {
+      found.forEach((p, i) => mesh.setMatrixAt(i, compose(p, m4)));
+      mesh.count = found.length;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Fill the near (full detail) and mid (lite) pools around (x, z) and hide those trees in the cells. */
   private refreshNear(x: number, z: number): void {
     this.lastRefresh.set(x, 0, z);
     const R = this.nearRadius;
-    const nowNear = new Map<Placement, string>();
+    const hide = new Map<Placement, string>();
     for (const [id, pool] of this.pools) {
       const spec = pool.spec;
       const radius = id === 'grass' ? R * 0.7 : R;
-      const g = this.grid.get(id)!;
-      const found: Placement[] = [];
-      const gx0 = Math.floor((x - radius + SECTOR.half) / GRID), gx1 = Math.floor((x + radius + SECTOR.half) / GRID);
-      const gz0 = Math.floor((z - radius + SECTOR.half) / GRID), gz1 = Math.floor((z + radius + SECTOR.half) / GRID);
-      for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) {
-        const a = g.get(gx * 1000 + gz);
-        if (!a) continue;
-        for (const p of a) if (this.kept(spec, p) && (p.x - x) ** 2 + (p.z - z) ** 2 < radius * radius) found.push(p);
+      const near = this.within(id, spec, x, z, 0, radius);
+      this.fillPool(id, pool, spec.full, near, 'near');
+      if (spec.lite) for (const p of near) hide.set(p, id);
+      const mid = this.midPools.get(id);
+      if (mid && spec.lite) {
+        const ring = this.within(id, spec, x, z, radius, Math.max(radius, this.midRadius));
+        this.fillPool(id, mid, spec.lite, ring, 'mid');
+        for (const p of ring) hide.set(p, id);
       }
-      if (found.length > pool.capacity) {
-        const cap = Math.ceil(found.length * 1.3);
-        pool.meshes.forEach((m) => { this.group.remove(m); m.dispose(); });
-        pool.meshes = spec.full.map((part) => this.makePoolMesh(id, part, cap));
-        pool.capacity = cap;
-      }
-      for (const mesh of pool.meshes) {
-        found.forEach((p, i) => mesh.setMatrixAt(i, compose(p, m4)));
-        mesh.count = found.length;
-        mesh.instanceMatrix.needsUpdate = true;
-      }
-      if (spec.lite) for (const p of found) nowNear.set(p, id);
     }
     const touched = new Set<THREE.InstancedMesh>();
-    for (const [p, id] of this.hiddenInLite) if (!nowNear.has(p)) this.setLite(id, p, true, touched);
-    for (const [p, id] of nowNear) if (!this.hiddenInLite.has(p)) this.setLite(id, p, false, touched);
+    for (const [p, id] of this.hiddenInLite) if (!hide.has(p)) this.setLite(id, p, true, touched);
+    for (const [p, id] of hide) if (!this.hiddenInLite.has(p)) this.setLite(id, p, false, touched);
     for (const m of touched) m.instanceMatrix.needsUpdate = true;
-    this.hiddenInLite = nowNear;
+    this.hiddenInLite = hide;
   }
 
-  /** Density 0.3 … 1.0 of the full plant count; near radius in metres. Colliders follow what's visible. */
-  setDensity(d: number, nearRadius = this.nearRadius): void {
+  /** Density 0.3 … 1.0 of the full plant count; near and mid radius in metres. Colliders follow what's visible. */
+  setDensity(d: number, nearRadius = this.nearRadius, midRadius = this.midRadius): void {
     this.density = d;
     this.nearRadius = nearRadius;
+    this.midRadius = midRadius;
     this.rebuildLite();
     this.lastRefresh.set(1e9, 0, 1e9);
     this.colliders.removeTag('vegetation');
@@ -322,6 +415,7 @@ export class Vegetation {
       out[id] = n;
     }
     for (const [id, pool] of this.pools) out[`${id}_near`] = pool.meshes[0]?.count ?? 0;
+    for (const [id, pool] of this.midPools) out[`${id}_mid`] = pool.meshes[0]?.count ?? 0;
     return out;
   }
 }

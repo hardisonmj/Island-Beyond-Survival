@@ -14,6 +14,8 @@ export interface GraphicsPreset {
   vegetationDensity: number;
   /** radius (m) of full-detail plants + shadows around the player */
   nearRadius: number;
+  /** Trees between nearRadius and midRadius use the lite model; beyond it, impostor cards. */
+  midRadius: number;
   viewDistance: number;
   terrainDetailDistance: number;
   waterDetail: number;
@@ -21,10 +23,10 @@ export interface GraphicsPreset {
 }
 
 export const PRESETS: Record<Quality, GraphicsPreset> = {
-  low:    { label: 'Low',    maxPixelRatio: 1,   renderScale: 0.85, shadows: false, shadowMapSize: 512,  shadowRadius: 30, vegetationDensity: 0.45, nearRadius: 40, viewDistance: 200, terrainDetailDistance: 160, waterDetail: 0.3, antialias: false },
-  medium: { label: 'Medium', maxPixelRatio: 1.5, renderScale: 1,    shadows: true,  shadowMapSize: 1024, shadowRadius: 35, vegetationDensity: 0.7, nearRadius: 55,  viewDistance: 300, terrainDetailDistance: 220, waterDetail: 0.7, antialias: false },
-  high:   { label: 'High',   maxPixelRatio: 2,   renderScale: 1,    shadows: true,  shadowMapSize: 2048, shadowRadius: 50, vegetationDensity: 0.9, nearRadius: 75, viewDistance: 420, terrainDetailDistance: 300, waterDetail: 1,   antialias: true },
-  ultra:  { label: 'Ultra',  maxPixelRatio: 3,   renderScale: 1,    shadows: true,  shadowMapSize: 4096, shadowRadius: 70, vegetationDensity: 1, nearRadius: 100,    viewDistance: 600, terrainDetailDistance: 420, waterDetail: 1,   antialias: true },
+  low:    { label: 'Low',    maxPixelRatio: 1,   renderScale: 0.85, shadows: false, shadowMapSize: 512,  shadowRadius: 30, vegetationDensity: 0.45, nearRadius: 40, midRadius: 100, viewDistance: 200, terrainDetailDistance: 160, waterDetail: 0.3, antialias: false },
+  medium: { label: 'Medium', maxPixelRatio: 1.5, renderScale: 1,    shadows: true,  shadowMapSize: 1024, shadowRadius: 35, vegetationDensity: 0.7, nearRadius: 55, midRadius: 140,  viewDistance: 300, terrainDetailDistance: 220, waterDetail: 0.7, antialias: false },
+  high:   { label: 'High',   maxPixelRatio: 2,   renderScale: 1,    shadows: true,  shadowMapSize: 2048, shadowRadius: 50, vegetationDensity: 0.9, nearRadius: 75, midRadius: 190, viewDistance: 420, terrainDetailDistance: 300, waterDetail: 1,   antialias: true },
+  ultra:  { label: 'Ultra',  maxPixelRatio: 3,   renderScale: 1,    shadows: true,  shadowMapSize: 4096, shadowRadius: 70, vegetationDensity: 1, nearRadius: 100, midRadius: 260,    viewDistance: 600, terrainDetailDistance: 420, waterDetail: 1,   antialias: true },
 };
 
 export interface DeviceProfile { mobile: boolean; gpu: string; cores: number; memory: number; dpr: number; recommended: Quality; reason: string }
