@@ -3,9 +3,10 @@
 // Chunks are the unit of streaming: Phase 2 loads/unloads them as the island grows.
 
 import * as THREE from 'three';
-import { analyticHeight, farIslandHeight, shoreZ } from './Heightfield';
+import { farIslandHeight } from './Heightfield';
 import { World } from './World';
-import { SECTOR } from './WorldData';
+import { SECTOR, SECTORS, type SectorDef } from './WorldData';
+import { SliceQueue, type Job } from '../util/SliceQueue';
 import { sandDetail, soilDetail, rockDetail } from './Textures';
 import { Simplex2D, smoothstep, clamp } from '../util/noise';
 
@@ -31,7 +32,7 @@ const tmp = new THREE.Color();
 /** Biome colour + detail-texture blend (sand, soil, rock) for a terrain point. */
 export function surfaceAt(world: World, x: number, z: number, outColor: THREE.Color, outBlend: number[]): void {
   const h = world.height(x, z);
-  const inland = shoreZ(x) - z;
+  const inland = world.inland(x, z);
   const slope = world.normalSlope(x, z);
   const creek = world.creekDist(x, z);
   const n = tint.noise(x * 0.03, z * 0.03);
@@ -64,7 +65,7 @@ export function surfaceAt(world: World, x: number, z: number, outColor: THREE.Co
     outColor.lerp(C.mud, t * 0.8);
   }
 
-  const rockT = clamp(smoothstep(0.55, 1.0, slope) + (h > 1 ? 0 : 0), 0, 1);
+  const rockT = clamp(Math.max(smoothstep(0.55, 1.0, slope), world.rockness(x, z) * 0.95), 0, 1);
   if (rockT > 0) {
     tmp.copy(C.rock).lerp(C.rockLight, 0.5 + 0.5 * n);
     outColor.lerp(tmp, rockT);
@@ -105,7 +106,8 @@ function makeMaterial(): THREE.MeshStandardMaterial {
   return mat;
 }
 
-function buildChunkGeometry(world: World, x0: number, z0: number, segs: number): THREE.BufferGeometry {
+/** Builds one chunk's mesh; yields every few rows so the caller can spread the work over frames. */
+function* buildChunkGeometry(world: World, x0: number, z0: number, segs: number, out: { geo: THREE.BufferGeometry | null }): Job {
   const vertsPerSide = segs + 1;
   const step = CHUNK / segs;
   const positions: number[] = [];
@@ -130,6 +132,7 @@ function buildChunkGeometry(world: World, x0: number, z0: number, segs: number):
       colors.push(col.r, col.g, col.b);
       blends.push(bl[0], bl[1], bl[2]);
     }
+    if (j % 4 === 3) yield;
   }
   for (let j = 0; j < segs; j++) {
     for (let i = 0; i < segs; i++) {
@@ -164,62 +167,148 @@ function buildChunkGeometry(world: World, x0: number, z0: number, segs: number):
   g.setIndex(indices);
   g.computeBoundingSphere();
   g.computeBoundingBox();
-  return g;
+  out.geo = g;
 }
+
+interface SectorMeshes { group: THREE.Group; lods: THREE.LOD[]; done: boolean }
 
 export class Terrain {
   readonly group = new THREE.Group();
+  /** Every built chunk of every loaded sector. */
   readonly chunks: THREE.LOD[] = [];
   private material = makeMaterial();
+  private sectors = new Map<string, SectorMeshes>();
+  private detailDistance = 260;
+  private far!: THREE.Mesh;
+  private farGrid = { minX: 0, minZ: 0, seg: 150, stepX: 0, stepZ: 0 };
 
-  constructor(world: World) {
+  /** `queue` takes the chunk-building work of sectors that stream in later. */
+  constructor(private world: World, private queue: SliceQueue) {
     this.group.name = 'terrain';
+    this.far = this.buildFarIsland();
+    this.group.add(this.far);
+    // the sector the player starts in is built right away; the others as they load
+    for (const id of world.loadedIds()) this.addSector(SECTORS.find((d) => d.id === id)!, true);
+  }
+
+  /** Build a sector's chunks: immediately (start-up) or a few milliseconds per frame (streaming). */
+  addSector(def: SectorDef, now = false): void {
+    if (this.sectors.has(def.id)) return;
+    const rec: SectorMeshes = { group: new THREE.Group(), lods: [], done: false };
+    rec.group.name = `terrain_${def.id}`;
+    this.sectors.set(def.id, rec);
+    this.group.add(rec.group);
+    const job = this.buildSector(def, rec);
+    if (now) { for (const _ of job) void _; this.finishSector(def, rec); } else this.queue.add(`terrain:${def.id}`, job, () => this.finishSector(def, rec));
+  }
+
+  private *buildSector(def: SectorDef, rec: SectorMeshes): Job {
     const n = SECTOR.size / CHUNK;
     for (let cj = 0; cj < n; cj++) {
       for (let ci = 0; ci < n; ci++) {
-        const x0 = -SECTOR.half + ci * CHUNK, z0 = -SECTOR.half + cj * CHUNK;
+        const x0 = def.ox - SECTOR.half + ci * CHUNK, z0 = def.oz - SECTOR.half + cj * CHUNK;
+        const hiG = { geo: null as THREE.BufferGeometry | null }, loG = { geo: null as THREE.BufferGeometry | null };
+        yield* buildChunkGeometry(this.world, x0, z0, 64, hiG);
+        yield* buildChunkGeometry(this.world, x0, z0, 16, loG);
+        if (!this.sectors.has(def.id)) return; // released while building
         const lod = new THREE.LOD();
-        lod.name = `chunk_${ci}_${cj}`;
-        const hi = new THREE.Mesh(buildChunkGeometry(world, x0, z0, 64), this.material);
-        const lo = new THREE.Mesh(buildChunkGeometry(world, x0, z0, 16), this.material);
+        lod.name = `chunk_${def.id}_${ci}_${cj}`;
+        const hi = new THREE.Mesh(hiG.geo!, this.material);
+        const lo = new THREE.Mesh(loG.geo!, this.material);
         for (const m of [hi, lo]) { m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); }
         lod.addLevel(hi, 0);
-        lod.addLevel(lo, 260);
+        lod.addLevel(lo, this.detailDistance);
         lod.matrixAutoUpdate = false;
         lod.updateMatrix();
+        rec.lods.push(lod);
         this.chunks.push(lod);
-        this.group.add(lod);
+        rec.group.add(lod);
       }
     }
-    this.group.add(this.buildFarIsland());
+  }
+
+  private finishSector(def: SectorDef, rec: SectorMeshes): void {
+    rec.done = true;
+    this.updateFar(def);
+  }
+
+  /** Release a sector's meshes and GPU buffers. */
+  removeSector(def: SectorDef): void {
+    const rec = this.sectors.get(def.id);
+    if (!rec) return;
+    this.queue.cancel(`terrain:${def.id}`);
+    this.sectors.delete(def.id);
+    this.group.remove(rec.group);
+    for (const lod of rec.lods) {
+      for (const l of lod.levels) (l.object as THREE.Mesh).geometry.dispose();
+      const k = this.chunks.indexOf(lod);
+      if (k >= 0) this.chunks.splice(k, 1);
+    }
+    this.updateFar(def);
   }
 
   setDetailDistance(d: number): void {
+    this.detailDistance = d;
     for (const lod of this.chunks) lod.levels[1].distance = d;
   }
 
-  /** The rest of the island (outside the playable sector) at low detail. */
+  builtSectors(): string[] { return [...this.sectors].filter(([, r]) => r.done).map(([id]) => id); }
+
+  // ---- the rest of the island, low detail -----------------------------------------------------------
+
+  /** Height of the far mesh at a game-coordinate point, and what it should be while detailed terrain covers it. */
+  private farHeight(x: number, z: number): number {
+    const def = this.world.sectorAt(x, z);
+    const outside = Math.max(Math.abs(x - def.ox) - SECTOR.half, Math.abs(z - def.oz) - SECTOR.half, 0);
+    if (outside <= 0) {
+      // inside a sector: the authored shape is the distant picture; hidden under the real terrain once it is built
+      const h = this.world.height(x, z);
+      return this.sectors.get(def.id)?.done ? h - 3 : h;
+    }
+    const far = farIslandHeight(x + SECTOR.worldOrigin.x, z + SECTOR.worldOrigin.z);
+    return THREE.MathUtils.lerp(this.world.height(x, z), far, smoothstep(0, 400, outside));
+  }
+
+  private farColor(h: number, x: number, z: number, col: THREE.Color): void {
+    const green = FAR.green, greenDark = FAR.greenDark;
+    if (h < -0.5) col.copy(FAR.seabed);
+    else if (h < 3) col.copy(FAR.sand);
+    else if (h > 520) col.copy(FAR.rock);
+    else col.copy(green).lerp(greenDark, 0.5 + 0.5 * tint.noise(x * 0.003, z * 0.003)).lerp(FAR.rock, smoothstep(300, 520, h));
+  }
+
+  /** Re-lower or raise the far mesh under one sector after it was built or released. */
+  private updateFar(def: SectorDef): void {
+    const g = this.far.geometry, pos = g.getAttribute('position') as THREE.BufferAttribute, colA = g.getAttribute('color') as THREE.BufferAttribute;
+    const { minX, minZ, seg, stepX, stepZ } = this.farGrid;
+    const col = new THREE.Color();
+    const i0 = Math.max(0, Math.floor((def.ox - SECTOR.half - minX) / stepX)), i1 = Math.min(seg, Math.ceil((def.ox + SECTOR.half - minX) / stepX));
+    const j0 = Math.max(0, Math.floor((def.oz - SECTOR.half - minZ) / stepZ)), j1 = Math.min(seg, Math.ceil((def.oz + SECTOR.half - minZ) / stepZ));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = minX + i * stepX, z = minZ + j * stepZ, k = j * (seg + 1) + i;
+      const h = this.farHeight(x, z);
+      pos.setY(k, h);
+      this.farColor(h, x, z, col);
+      colA.setXYZ(k, col.r, col.g, col.b);
+    }
+    pos.needsUpdate = true; colA.needsUpdate = true;
+    g.computeVertexNormals();
+  }
+
+  /** The rest of the island (outside the detailed sectors) at low detail. */
   private buildFarIsland(): THREE.Mesh {
     const ox = SECTOR.worldOrigin.x, oz = SECTOR.worldOrigin.z;
     const minX = -3700 - ox, maxX = 3700 - ox, minZ = -2900 - oz, maxZ = 2900 - oz;
     const seg = 150;
+    this.farGrid = { minX, minZ, seg, stepX: (maxX - minX) / seg, stepZ: (maxZ - minZ) / seg };
     const pos: number[] = [], colors: number[] = [], idx: number[] = [];
     const col = new THREE.Color();
-    const green = new THREE.Color(0x2f4421), greenDark = new THREE.Color(0x24361b);
-    const rock = new THREE.Color(0x5a554e), sand = new THREE.Color(0xe6d9b8), seabed = new THREE.Color(0x4f5f55);
     for (let j = 0; j <= seg; j++) {
       for (let i = 0; i <= seg; i++) {
         const x = minX + (maxX - minX) * (i / seg), z = minZ + (maxZ - minZ) * (j / seg);
-        const outside = Math.max(Math.abs(x) - SECTOR.half, Math.abs(z) - SECTOR.half, 0);
-        const far = farIslandHeight(x + ox, z + oz);
-        let h: number;
-        if (outside <= 0) h = analyticHeight(x, z) - 3; // hidden under the detailed sector
-        else h = THREE.MathUtils.lerp(analyticHeight(x, z), far, smoothstep(0, 400, outside));
+        const h = this.farHeight(x, z);
         pos.push(x, h, z);
-        if (h < -0.5) col.copy(seabed);
-        else if (h < 3) col.copy(sand);
-        else if (h > 520) col.copy(rock);
-        else col.copy(green).lerp(greenDark, 0.5 + 0.5 * tint.noise(x * 0.003, z * 0.003)).lerp(rock, smoothstep(300, 520, h));
+        this.farColor(h, x, z, col);
         colors.push(col.r, col.g, col.b);
       }
     }
@@ -248,3 +337,8 @@ export class Terrain {
     return m;
   }
 }
+
+const FAR = {
+  green: new THREE.Color(0x2f4421), greenDark: new THREE.Color(0x24361b),
+  rock: new THREE.Color(0x5a554e), sand: new THREE.Color(0xe6d9b8), seabed: new THREE.Color(0x4f5f55),
+};

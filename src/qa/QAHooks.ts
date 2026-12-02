@@ -2,13 +2,14 @@ import * as THREE from 'three';
 // Test hooks, only with ?qa in the URL (players never see them). Same idea as Dino World:
 // tests and the UAT Specialist drive the real game through window.__qa.
 // Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
+// Palm Crescent scenes: plateau, rockpools, palmbeach, crescent (they stream in as you arrive)
 //              &at=x,z[,yaw[,pitch]] (exact spot) &stats (performance overlay)
 
 import type { Game } from '../core/Game';
 import type { UI } from '../ui/UI';
 import type { ItemId } from '../config/Items';
 import type { ModeId } from '../config/GameModes';
-import { LANDMARKS } from '../world/WorldData';
+import { LANDMARKS, PALM_LANDMARKS, SECTORS } from '../world/WorldData';
 
 const SCENES: Record<string, { x: number; z: number; yaw: number }> = {
   camp: { x: -34, z: 22, yaw: Math.PI },
@@ -20,6 +21,11 @@ const SCENES: Record<string, { x: number; z: number; yaw: number }> = {
   headland: { x: 360, z: 150, yaw: -2.4 },
   lagoon: { x: -380, z: 120, yaw: 2.8 },
   reef: { x: 80, z: 140, yaw: Math.PI },
+  // Palm Crescent (sector east of Wreck Coast; game x = local x + 1024)
+  plateau: { x: 1024 - 440, z: 60, yaw: -Math.PI / 2 },
+  rockpools: { x: 1024 - 232, z: 150, yaw: Math.PI },
+  palmbeach: { x: 1024 + 60, z: 110, yaw: 0 },
+  crescent: { x: 1024 + 330, z: 150, yaw: 2.6 },
 };
 
 export function installQA(game: Game, ui: UI): void {
@@ -60,10 +66,24 @@ export function installQA(game: Game, ui: UI): void {
       world: game.world.bake,
     }),
     start: (mode: ModeId = 'realistic') => { document.querySelector('.screen.title')?.remove(); game.newGame(mode); ui.enterGame(); },
-    teleport: (x: number, z: number, yaw?: number) => { game.player.spawn(x, z, yaw ?? game.player.yaw); if (yaw !== undefined) game.cam.yaw = yaw; },
+    teleport: (x: number, z: number, yaw?: number) => { game.player.spawn(x, z, yaw ?? game.player.yaw); if (yaw !== undefined) game.cam.yaw = yaw; game.world.update(x, z); },
+    /** Wait for the sectors around a point (default: the player) to load, then finish building them. */
+    settle: async (x?: number, z?: number) => { await game.world.settle(x ?? game.player.pos.x, z ?? game.player.pos.z); game.streamQueue.drain(); },
+    /** Ground height at a game-coordinate point (any sector). */
+    height: (x: number, z: number) => game.world.height(x, z),
+    sectors: () => ({
+      loaded: game.world.loadedIds(),
+      terrain: game.terrain.builtSectors(),
+      vegetation: SECTORS.filter((d) => game.vegetation.isReady(d.id)).map((d) => d.id),
+      pending: game.streamQueue.pending,
+      longestStepMs: Math.round(game.streamQueue.longestStep),
+      longestStepJob: game.streamQueue.longestLabel,
+      bounds: game.world.playBounds(),
+      chunks: game.terrain.chunks.length,
+    }),
     scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); },
     scenes: () => Object.keys(SCENES),
-    landmarks: () => LANDMARKS,
+    landmarks: () => [...LANDMARKS, ...PALM_LANDMARKS],
     hour: (h: number) => game.env.setHour(h, game.player.pos),
     view: (v: 'first' | 'third') => game.setView(v),
     mode: (m: ModeId) => game.setMode(m),

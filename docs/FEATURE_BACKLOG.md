@@ -8,6 +8,6 @@ Prioritised. Each line becomes (or is) a Linear ticket.
 5. Footstep and jungle ambience audio (birds, insects) — Audio
 6. Interaction priority: drink vs pick up when both are near (cycle or choose) — Gameplay
 7. Controls customisation (button layout, left-handed) — UI-UX
-8. Sector streaming worker + second sector (Palm Crescent) — Architect/World
+8. Sector streaming worker + second sector (Palm Crescent) — Architect/World — implemented in MIC-99 PR 2, awaiting UAT
 9. Wreck of the Meridian authored model — World
 10. Item icon art set — UI-UX/Creative

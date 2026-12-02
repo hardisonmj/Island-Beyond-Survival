@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { CREEK_PATH } from './Heightfield';
 import { World } from './World';
-import { SECTOR } from './WorldData';
+import { SECTOR, SECTORS, type SectorDef } from './WorldData';
+import { SliceQueue, type Job } from '../util/SliceQueue';
 
 export interface OceanLighting {
   sunDir: THREE.Vector3;
@@ -19,14 +20,15 @@ export interface OceanLighting {
 const vertex = /* glsl */ `
   uniform float uTime;
   uniform sampler2D uDepthTex;
-  uniform float uHalf;
+  uniform vec2 uDepthOrigin;
+  uniform vec2 uDepthSpan;
   uniform float uWaveScale;
   varying vec3 vWorld;
   varying float vDepth;
   varying float vWash;
   void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
-    vec2 uv = (w.xz + uHalf) / (2.0 * uHalf);
+    vec2 uv = (w.xz - uDepthOrigin) / uDepthSpan;
     float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
     float depth = mix(25.0, texture2D(uDepthTex, clamp(uv, 0.0, 1.0)).r * 25.0, inside);
     float swellAmp = uWaveScale * smoothstep(0.0, 6.0, depth);
@@ -128,22 +130,33 @@ export class Ocean {
   readonly material: THREE.ShaderMaterial;
   private snap = 12;
 
-  constructor(world: World) {
-    // depth texture: 0..25 m mapped to 0..1, half the heightfield resolution
-    const n = Math.floor(world.n / 2) + 1;
-    const data = new Uint8Array(n * n * 4);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = -SECTOR.half + (i / (n - 1)) * SECTOR.size;
-      const z = -SECTOR.half + (j / (n - 1)) * SECTOR.size;
-      const d = Math.min(25, Math.max(0, -world.height(x, z)));
-      const k = (j * n + i) * 4;
-      data[k] = Math.round((d / 25) * 255);
-      data[k + 3] = 255;
-    }
-    const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  private readonly depthData: Uint8Array;
+  private readonly depthTex: THREE.DataTexture;
+  private readonly tw: number;
+  private readonly th: number;
+  private readonly minX: number;
+  private readonly minZ: number;
+  private readonly texel: number;
+  private filled = new Set<string>();
+
+  constructor(private world: World, private queue: SliceQueue) {
+    // One depth texture for every sector on the island (0..25 m mapped to 0..255, 4 m per texel, one byte each).
+    // Sectors fill their part when they first load; until then it reads "deep", as the open sea did before.
+    this.texel = SECTOR.gridStep * 2;
+    this.minX = Math.min(...SECTORS.map((d) => d.ox)) - SECTOR.half;
+    this.minZ = Math.min(...SECTORS.map((d) => d.oz)) - SECTOR.half;
+    const spanX = Math.max(...SECTORS.map((d) => d.ox)) + SECTOR.half - this.minX;
+    const spanZ = Math.max(...SECTORS.map((d) => d.oz)) + SECTOR.half - this.minZ;
+    this.tw = Math.round(spanX / this.texel) + 1;
+    this.th = Math.round(spanZ / this.texel) + 1;
+    this.depthData = new Uint8Array(this.tw * this.th).fill(255);
+    const tex = new THREE.DataTexture(this.depthData, this.tw, this.th, THREE.RedFormat);
+    tex.unpackAlignment = 1;
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
+    this.depthTex = tex;
+    for (const id of world.loadedIds()) this.addSector(SECTORS.find((d) => d.id === id)!, true);
 
     this.material = new THREE.ShaderMaterial({
       vertexShader: vertex,
@@ -153,8 +166,9 @@ export class Ocean {
       depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
-        uDepthTex: { value: tex },
-        uHalf: { value: SECTOR.half },
+        uDepthTex: { value: this.depthTex },
+        uDepthOrigin: { value: new THREE.Vector2(this.minX, this.minZ) },
+        uDepthSpan: { value: new THREE.Vector2((this.tw - 1) * this.texel, (this.th - 1) * this.texel) },
         uWaveScale: { value: 1 },
         uDetail: { value: 1 },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -170,6 +184,27 @@ export class Ocean {
     this.mesh.name = 'ocean';
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
+  }
+
+  /** Write a sector's sea depth into the shared texture (once; the authored shape does not change). */
+  addSector(def: SectorDef, now = false): void {
+    if (this.filled.has(def.id)) return;
+    this.filled.add(def.id);
+    const job = this.fillDepth(def);
+    if (now) { for (const _ of job) void _; this.depthTex.needsUpdate = true; } else this.queue.add(`ocean:${def.id}`, job, () => { this.depthTex.needsUpdate = true; });
+  }
+
+  private *fillDepth(def: SectorDef): Job {
+    const n = Math.round(SECTOR.size / this.texel) + 1;
+    const i0 = Math.round((def.ox - SECTOR.half - this.minX) / this.texel), j0 = Math.round((def.oz - SECTOR.half - this.minZ) / this.texel);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = def.ox - SECTOR.half + i * this.texel, z = def.oz - SECTOR.half + j * this.texel;
+        const d = Math.min(25, Math.max(0, -this.world.height(x, z)));
+        this.depthData[(j0 + j) * this.tw + i0 + i] = Math.round((d / 25) * 255);
+      }
+      if (j % 16 === 15) yield;
+    }
   }
 
   setQuality(detail: number): void { this.material.uniforms.uDetail.value = detail; }

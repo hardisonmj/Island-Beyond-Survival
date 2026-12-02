@@ -14,9 +14,9 @@
 //  • Density (graphics setting) thins plants by a stable per-plant rank, and colliders follow it.
 
 import * as THREE from 'three';
-import { shoreZ } from './Heightfield';
 import { World } from './World';
-import { SECTOR, CLEARINGS, LANDMARKS } from './WorldData';
+import { SECTOR, SECTORS, CLEARINGS, LANDMARKS, type SectorDef } from './WorldData';
+import { SliceQueue, type Job } from '../util/SliceQueue';
 import { Colliders } from './Colliders';
 import { mulberry32, smoothstep } from '../util/noise';
 import * as Geo from './VegetationGeometry';
@@ -53,7 +53,20 @@ function windify<T extends THREE.Material>(mat: T, strength: number, pivotY = 0)
 interface Part { geo: THREE.BufferGeometry; mat: THREE.Material; shadow: boolean }
 interface Spec { id: string; full: Part[]; lite?: Part[]; far?: Part[]; colliderR: number; colliderH: number; small: boolean; alwaysKeep: boolean }
 interface ImpostorJob { rt: THREE.WebGLRenderTarget; parts: Part[]; halfW: number; y0: number; y1: number }
-interface Placement { x: number; y: number; z: number; rot: number; s: number; rank: number; cell: number; idx: number }
+interface Placement { x: number; y: number; z: number; rot: number; s: number; rank: number; cell: number; idx: number; sv: SectorVeg }
+type Rule = (x: number, z: number, h: number, inland: number, slope: number, creek: number) => number;
+interface ScatterRule { spec: string; spacing: number; seed: number; rule: Rule; scale?: [number, number]; sink?: number }
+/** Everything that grows in one sector: placements, the lite cells that draw them far away, and what to free on unload. */
+interface SectorVeg {
+  def: SectorDef;
+  index: number;
+  ready: boolean;
+  placements: Map<string, Placement[][]>;
+  grid: Map<string, Map<number, Placement[]>>;
+  cells: CellBatch[];
+  meshes: THREE.InstancedMesh[];
+  palmSpots: { x: number; z: number }[];
+}
 
 interface CellBatch { center: THREE.Vector3; meshes: { mesh: THREE.InstancedMesh; spec: string }[] }
 interface Pool { spec: Spec; meshes: THREE.InstancedMesh[]; capacity: number }
@@ -71,9 +84,7 @@ function compose(p: Placement, out: THREE.Matrix4): THREE.Matrix4 {
 export class Vegetation {
   readonly group = new THREE.Group();
   private specs = new Map<string, Spec>();
-  private placements = new Map<string, Placement[][]>(); // spec -> per cell
-  private grid = new Map<string, Map<number, Placement[]>>(); // spec -> grid key -> placements
-  private cells: CellBatch[] = [];
+  private sectors = new Map<string, SectorVeg>();
   private pools = new Map<string, Pool>();
   private midPools = new Map<string, Pool>();
   private hiddenInLite = new Map<Placement, string>();
@@ -82,14 +93,11 @@ export class Vegetation {
   private nearRadius = 70;
   private midRadius = 150;
   private lastRefresh = new THREE.Vector3(1e9, 0, 1e9);
-  readonly palmSpots: { x: number; z: number }[] = [];
-  readonly treeSpots: { x: number; z: number }[] = [];
 
-  constructor(private world: World, private colliders: Colliders) {
+  constructor(private world: World, private colliders: Colliders, private queue: SliceQueue) {
     this.group.name = 'vegetation';
     this.buildSpecs();
-    this.place();
-    this.buildCells();
+    this.buildPools();
     this.setDensity(1);
   }
 
@@ -192,89 +200,139 @@ export class Vegetation {
     return false;
   }
 
-  /** Jittered-grid scatter with a biome acceptance rule. */
-  private scatter(spec: string, spacing: number, seed: number, rule: (x: number, z: number, h: number, inland: number, slope: number, creek: number) => number,
-    scale: [number, number] = [0.8, 1.25], sink = 0.1): void {
+  /** Jittered-grid scatter with a biome acceptance rule, in sector-local steps; yields every few rows. */
+  private *scatter(sv: SectorVeg, { spec, spacing, seed, rule, scale = [0.8, 1.25], sink = 0.1 }: ScatterRule): Job {
     const r = mulberry32(seed);
+    const { ox, oz } = sv.def;
     const lists: Placement[][] = Array.from({ length: NCELL * NCELL }, () => []);
+    let row = 0;
     for (let z = -SECTOR.half + spacing / 2; z < SECTOR.half; z += spacing) {
       for (let x = -SECTOR.half + spacing / 2; x < SECTOR.half; x += spacing) {
-        const px = x + (r() - 0.5) * spacing * 0.9, pz = z + (r() - 0.5) * spacing * 0.9;
+        const lx = x + (r() - 0.5) * spacing * 0.9, lz = z + (r() - 0.5) * spacing * 0.9;
         const roll = r();
-        if (Math.abs(px) > SECTOR.half - 2 || Math.abs(pz) > SECTOR.half - 2) continue;
+        if (Math.abs(lx) > SECTOR.half - 2 || Math.abs(lz) > SECTOR.half - 2) continue;
+        const px = ox + lx, pz = oz + lz;
         if (this.cleared(px, pz)) continue;
         const h = this.world.height(px, pz);
-        const p = rule(px, pz, h, shoreZ(px) - pz, this.world.normalSlope(px, pz), this.world.creekDist(px, pz));
+        const p = rule(px, pz, h, this.world.inland(px, pz), this.world.normalSlope(px, pz), this.world.creekDist(px, pz));
         if (roll > p) continue;
-        const ci = Math.min(NCELL - 1, Math.floor((px + SECTOR.half) / CELL));
-        const cj = Math.min(NCELL - 1, Math.floor((pz + SECTOR.half) / CELL));
+        const ci = Math.min(NCELL - 1, Math.floor((lx + SECTOR.half) / CELL));
+        const cj = Math.min(NCELL - 1, Math.floor((lz + SECTOR.half) / CELL));
         const cell = cj * NCELL + ci;
-        lists[cell].push({ x: px, y: h - sink, z: pz, rot: r() * Math.PI * 2, s: scale[0] + r() * (scale[1] - scale[0]), rank: 0, cell, idx: 0 });
+        lists[cell].push({ x: px, y: h - sink, z: pz, rot: r() * Math.PI * 2, s: scale[0] + r() * (scale[1] - scale[0]), rank: 0, cell, idx: 0, sv });
       }
+      if (++row % 6 === 0) yield;
     }
-    this.placements.set(spec, lists);
+    sv.placements.set(spec, lists);
   }
 
-  private place(): void {
+  /** The planting rules of a sector: authored per biome, seeded so every device grows the same island. */
+  private rulesFor(def: SectorDef, index: number): ScatterRule[] {
+    const k = index * 1000; // other sectors never copy Wreck Coast's pattern (index 0 keeps the original seeds)
     const dry = (h: number) => h > 0.5;
-    this.scatter('palm0', 10, 1, (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.6 || creek < 6 ? 0
-      : inland < 12 ? 0 : inland < 40 ? 0.22 : inland < 115 ? 0.5 : 0.05, [0.85, 1.2]);
-    this.scatter('palm1', 10, 2, (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.6 || creek < 6 ? 0
-      : inland < 18 ? 0 : inland < 120 ? 0.4 : 0.04, [0.8, 1.15]);
-    const jungle = (_x: number, _z: number, h: number, inland: number, slope: number, creek: number) =>
-      !dry(h) || slope > 0.85 || creek < 7 ? 0 : smoothstep(80, 150, inland) * 0.8;
-    this.scatter('jungle0', 11, 3, jungle, [0.8, 1.3]);
-    this.scatter('jungle1', 12, 4, jungle, [0.85, 1.35]);
-    this.scatter('giant', 110, 5, (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.5 || creek < 15 ? 0 : inland > 230 ? 0.35 : 0, [0.9, 1.1]);
-    this.scatter('bush', 6, 6, (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.9 || creek < 3 ? 0 : inland < 40 ? 0.04 : inland < 100 ? 0.4 : 0.55, [0.7, 1.4]);
-    this.scatter('fern', 4.5, 7, (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 1 ? 0 : creek < 3 ? 0 : creek < 16 ? 0.85 : inland > 95 ? 0.5 : 0, [0.7, 1.5], 0.05);
-    this.scatter('grass', 3, 8, (x, _z, h, inland, slope) => !dry(h) || slope > 0.8 ? 0 : inland > 35 && inland < 115 ? 0.5 : x > 300 && inland > 8 ? 0.45 : 0, [0.7, 1.3], 0.02);
-    this.scatter('rock', 13, 9, (x, _z, h, inland, slope, creek) => h < -6 ? 0 : x > 260 && inland < 40 ? 0.7 : creek < 9 ? 0.45 : slope > 0.6 ? 0.4 : inland < 30 && inland > -40 ? 0.08 : 0.02, [0.5, 2.2], 0.35);
+    if (def.id === 'palm-crescent') {
+      const w = this.world;
+      const jungle: Rule = (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.85 || creek < 7 ? 0 : smoothstep(110, 190, inland) * 0.8;
+      return [
+        { spec: 'palm0', spacing: 8, seed: 1 + k, scale: [0.85, 1.2], rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.6 ? 0 : inland < 10 ? 0 : inland < 34 ? 0.3 : inland < 130 ? 0.55 : 0.05 },
+        { spec: 'palm1', spacing: 9, seed: 2 + k, scale: [0.8, 1.15], rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.6 ? 0 : inland < 16 ? 0 : inland < 120 ? 0.42 : 0.04 },
+        { spec: 'jungle0', spacing: 11, seed: 3 + k, scale: [0.8, 1.3], rule: jungle },
+        { spec: 'jungle1', spacing: 12, seed: 4 + k, scale: [0.85, 1.35], rule: jungle },
+        { spec: 'giant', spacing: 110, seed: 5 + k, scale: [0.9, 1.1], rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.5 ? 0 : inland > 260 ? 0.3 : 0 },
+        { spec: 'bush', spacing: 6, seed: 6 + k, scale: [0.7, 1.4], rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.9 ? 0 : inland < 30 ? 0.05 : inland < 100 ? 0.4 : 0.55 },
+        { spec: 'fern', spacing: 4.5, seed: 7 + k, scale: [0.7, 1.5], sink: 0.05, rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 1 ? 0 : inland > 105 ? 0.5 : 0 },
+        // dune grass along the whole beach, thicker behind the palms
+        { spec: 'grass', spacing: 3, seed: 8 + k, scale: [0.7, 1.3], sink: 0.02, rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.8 ? 0 : inland > 14 && inland < 125 ? 0.5 : 0 },
+        // black rock shelf: dense boulders around the tidal pools, a few everywhere else
+        { spec: 'rock', spacing: 8, seed: 9 + k, scale: [0.5, 2.2], sink: 0.35,
+          rule: (x, z, h, inland, slope) => h < -0.2 ? 0 : w.rockness(x, z) > 0.12 ? 0.75 : slope > 0.6 ? 0.4 : inland < 30 && inland > -40 ? 0.05 : 0.02 },
+      ];
+    }
+    const jungle: Rule = (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.85 || creek < 7 ? 0 : smoothstep(80, 150, inland) * 0.8;
+    return [
+      { spec: 'palm0', spacing: 10, seed: 1 + k, scale: [0.85, 1.2], rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.6 || creek < 6 ? 0 : inland < 12 ? 0 : inland < 40 ? 0.22 : inland < 115 ? 0.5 : 0.05 },
+      { spec: 'palm1', spacing: 10, seed: 2 + k, scale: [0.8, 1.15], rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.6 || creek < 6 ? 0 : inland < 18 ? 0 : inland < 120 ? 0.4 : 0.04 },
+      { spec: 'jungle0', spacing: 11, seed: 3 + k, scale: [0.8, 1.3], rule: jungle },
+      { spec: 'jungle1', spacing: 12, seed: 4 + k, scale: [0.85, 1.35], rule: jungle },
+      { spec: 'giant', spacing: 110, seed: 5 + k, scale: [0.9, 1.1], rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.5 || creek < 15 ? 0 : inland > 230 ? 0.35 : 0 },
+      { spec: 'bush', spacing: 6, seed: 6 + k, scale: [0.7, 1.4], rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.9 || creek < 3 ? 0 : inland < 40 ? 0.04 : inland < 100 ? 0.4 : 0.55 },
+      { spec: 'fern', spacing: 4.5, seed: 7 + k, scale: [0.7, 1.5], sink: 0.05, rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 1 ? 0 : creek < 3 ? 0 : creek < 16 ? 0.85 : inland > 95 ? 0.5 : 0 },
+      { spec: 'grass', spacing: 3, seed: 8 + k, scale: [0.7, 1.3], sink: 0.02, rule: (x, _z, h, inland, slope) => !dry(h) || slope > 0.8 ? 0 : inland > 35 && inland < 115 ? 0.5 : x > 300 && inland > 8 ? 0.45 : 0 },
+      { spec: 'rock', spacing: 13, seed: 9 + k, scale: [0.5, 2.2], sink: 0.35, rule: (x, _z, h, inland, slope, creek) => h < -6 ? 0 : x > 260 && inland < 40 ? 0.7 : creek < 9 ? 0.45 : slope > 0.6 ? 0.4 : inland < 30 && inland > -40 ? 0.08 : 0.02 },
+    ];
+  }
+
+  /** Start growing a sector: now (start-up) or a few milliseconds per frame (streaming). `onReady` gets its palm spots. */
+  addSector(def: SectorDef, now = false, onReady?: (def: SectorDef, palms: { x: number; z: number }[]) => void): void {
+    if (this.sectors.has(def.id)) return;
+    const index = SECTORS.findIndex((d) => d.id === def.id);
+    const sv: SectorVeg = { def, index, ready: false, placements: new Map(), grid: new Map(), cells: [], meshes: [], palmSpots: [] };
+    this.sectors.set(def.id, sv);
+    const job = this.buildSector(sv);
+    const done = () => { sv.ready = true; this.lastRefresh.set(1e9, 0, 1e9); onReady?.(def, sv.palmSpots); };
+    if (now) { for (const _ of job) void _; done(); } else this.queue.add(`veg:${def.id}`, job, done);
+  }
+
+  private *buildSector(sv: SectorVeg): Job {
+    const { def } = sv;
+    for (const rule of this.rulesFor(def, sv.index)) { yield* this.scatter(sv, rule); if (!this.sectors.has(def.id)) return; }
 
     // the Old Fig landmark is authored, not scattered
-    const fig = LANDMARKS.find((l) => l.id === 'fig-giant')!;
-    const ci = Math.floor((fig.x + SECTOR.half) / CELL), cj = Math.floor((fig.z + SECTOR.half) / CELL);
-    this.placements.get('giant')![cj * NCELL + ci].unshift({ x: fig.x, y: this.world.height(fig.x, fig.z) - 0.2, z: fig.z, rot: 0.6, s: 1.25, rank: 0, cell: cj * NCELL + ci, idx: 0 });
+    if (def.id === 'wreck-coast') {
+      const fig = LANDMARKS.find((l) => l.id === 'fig-giant')!;
+      const ci = Math.floor((fig.x + SECTOR.half) / CELL), cj = Math.floor((fig.z + SECTOR.half) / CELL);
+      sv.placements.get('giant')![cj * NCELL + ci].unshift({ x: fig.x, y: this.world.height(fig.x, fig.z) - 0.2, z: fig.z, rot: 0.6, s: 1.25, rank: 0, cell: cj * NCELL + ci, idx: 0, sv });
+    }
 
     // stable thinning rank + near-query grid
-    const r = mulberry32(31337);
-    for (const [id, lists] of this.placements) {
+    const r = mulberry32(31337 + sv.index * 7919);
+    for (const [id, lists] of sv.placements) {
       const g = new Map<number, Placement[]>();
       for (const list of lists) list.forEach((p, i) => {
         p.idx = i;
         p.rank = r();
-        const k = Math.floor((p.x + SECTOR.half) / GRID) * 1000 + Math.floor((p.z + SECTOR.half) / GRID);
+        const k = Math.floor((p.x - def.ox + SECTOR.half) / GRID) * 1000 + Math.floor((p.z - def.oz + SECTOR.half) / GRID);
         let a = g.get(k);
         if (!a) g.set(k, (a = []));
         a.push(p);
       });
-      this.grid.set(id, g);
+      sv.grid.set(id, g);
     }
-    for (const k of ['palm0', 'palm1']) for (const l of this.placements.get(k)!) for (const p of l) this.palmSpots.push({ x: p.x, z: p.z });
-    for (const k of ['jungle0', 'jungle1', 'giant']) for (const l of this.placements.get(k)!) for (const p of l) this.treeSpots.push({ x: p.x, z: p.z });
+    for (const k of ['palm0', 'palm1']) for (const l of sv.placements.get(k)!) for (const p of l) sv.palmSpots.push({ x: p.x, z: p.z });
+    yield;
+    this.buildCells(sv);
+    sv.ready = true; // (set early so density changes during the collider pass see it)
+    yield* this.addColliders(sv);
   }
 
   private kept(spec: Spec, p: Placement): boolean { return spec.alwaysKeep || p.rank < this.density; }
 
-  private buildCells(): void {
+  private buildCells(sv: SectorVeg): void {
+    const { def } = sv;
     for (let cj = 0; cj < NCELL; cj++) for (let ci = 0; ci < NCELL; ci++) {
       const idx = cj * NCELL + ci;
-      const batch: CellBatch = { center: new THREE.Vector3(-SECTOR.half + (ci + 0.5) * CELL, 0, -SECTOR.half + (cj + 0.5) * CELL), meshes: [] };
+      const batch: CellBatch = { center: new THREE.Vector3(def.ox - SECTOR.half + (ci + 0.5) * CELL, 0, def.oz - SECTOR.half + (cj + 0.5) * CELL), meshes: [] };
       for (const [id, spec] of this.specs) {
         const cellParts = spec.far ?? spec.lite;
         if (!cellParts) continue;
-        const list = this.placements.get(id)![idx];
+        const list = sv.placements.get(id)![idx];
         if (!list.length) continue;
         for (const part of cellParts) {
           const mesh = new THREE.InstancedMesh(part.geo, part.mat, list.length);
-          mesh.name = `veg_${id}_${spec.far ? 'far' : 'lite'}_${ci}_${cj}`;
+          mesh.name = `veg_${def.id}_${id}_${spec.far ? 'far' : 'lite'}_${ci}_${cj}`;
           mesh.receiveShadow = true;
           batch.meshes.push({ mesh, spec: id });
+          sv.meshes.push(mesh);
           this.group.add(mesh);
         }
       }
-      this.cells.push(batch);
+      sv.cells.push(batch);
     }
+    this.rebuildLite(sv);
+  }
+
+  /** Shared by every sector: the pools of full-detail and mid-distance trees that follow the player. */
+  private buildPools(): void {
     for (const [id, spec] of this.specs) {
       const meshes = spec.full.map((part) => this.makePoolMesh(id, part, 64));
       this.pools.set(id, { spec, meshes, capacity: 64 });
@@ -284,6 +342,20 @@ export class Vegetation {
       }
     }
   }
+
+  /** Free a sector's plants, colliders and GPU buffers. */
+  removeSector(def: SectorDef): void {
+    const sv = this.sectors.get(def.id);
+    if (!sv) return;
+    this.queue.cancel(`veg:${def.id}`);
+    this.sectors.delete(def.id);
+    for (const m of sv.meshes) { this.group.remove(m); m.dispose(); } // geometry and materials are shared, only the instance buffers go
+    this.colliders.removeTag(`vegetation:${def.id}`);
+    for (const p of [...this.hiddenInLite.keys()]) if (p.sv === sv) this.hiddenInLite.delete(p);
+    this.lastRefresh.set(1e9, 0, 1e9);
+  }
+
+  isReady(id: string): boolean { return !!this.sectors.get(id)?.ready; }
 
   private makePoolMesh(id: string, part: Part, capacity: number, tier: 'near' | 'mid' = 'near'): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(part.geo, part.mat, capacity);
@@ -298,13 +370,13 @@ export class Vegetation {
     return mesh;
   }
 
-  /** Rewrite all lite cell matrices from scratch (after density changes). */
-  private rebuildLite(): void {
-    this.hiddenInLite.clear();
-    this.cells.forEach((cell, idx) => {
+  /** Rewrite a sector's lite cell matrices from scratch (new sector, or after density changes). */
+  private rebuildLite(sv: SectorVeg): void {
+    for (const p of [...this.hiddenInLite.keys()]) if (p.sv === sv) this.hiddenInLite.delete(p);
+    sv.cells.forEach((cell, idx) => {
       for (const { mesh, spec } of cell.meshes) {
         const s = this.specs.get(spec)!;
-        const list = this.placements.get(spec)![idx];
+        const list = sv.placements.get(spec)![idx];
         list.forEach((p, i) => mesh.setMatrixAt(i, this.kept(s, p) ? compose(p, m4) : ZERO));
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingSphere();
@@ -313,7 +385,7 @@ export class Vegetation {
   }
 
   private setLite(spec: string, p: Placement, visible: boolean, touched: Set<THREE.InstancedMesh>): void {
-    for (const { mesh, spec: s } of this.cells[p.cell].meshes) {
+    for (const { mesh, spec: s } of p.sv.cells[p.cell].meshes) {
       if (s !== spec) continue;
       mesh.setMatrixAt(p.idx, visible ? compose(p, m4) : ZERO);
       touched.add(mesh);
@@ -322,17 +394,22 @@ export class Vegetation {
 
   /** Placements of a spec within [r0, r1) metres of (x, z) that survive the density setting. */
   private within(id: string, spec: Spec, x: number, z: number, r0: number, r1: number): Placement[] {
-    const g = this.grid.get(id)!;
     const found: Placement[] = [];
-    const gx0 = Math.floor((x - r1 + SECTOR.half) / GRID), gx1 = Math.floor((x + r1 + SECTOR.half) / GRID);
-    const gz0 = Math.floor((z - r1 + SECTOR.half) / GRID), gz1 = Math.floor((z + r1 + SECTOR.half) / GRID);
-    for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) {
-      const a = g.get(gx * 1000 + gz);
-      if (!a) continue;
-      for (const p of a) {
-        if (!this.kept(spec, p)) continue;
-        const d2 = (p.x - x) ** 2 + (p.z - z) ** 2;
-        if (d2 < r1 * r1 && d2 >= r0 * r0) found.push(p);
+    for (const sv of this.sectors.values()) {
+      if (!sv.ready) continue;
+      const { ox, oz } = sv.def;
+      if (Math.abs(x - ox) > SECTOR.half + r1 || Math.abs(z - oz) > SECTOR.half + r1) continue; // circle can't reach this sector
+      const g = sv.grid.get(id)!;
+      const gx0 = Math.floor((x - ox - r1 + SECTOR.half) / GRID), gx1 = Math.floor((x - ox + r1 + SECTOR.half) / GRID);
+      const gz0 = Math.floor((z - oz - r1 + SECTOR.half) / GRID), gz1 = Math.floor((z - oz + r1 + SECTOR.half) / GRID);
+      for (let gx = Math.max(gx0, 0); gx <= gx1; gx++) for (let gz = Math.max(gz0, 0); gz <= gz1; gz++) {
+        const a = g.get(gx * 1000 + gz);
+        if (!a) continue;
+        for (const p of a) {
+          if (!this.kept(spec, p)) continue;
+          const d2 = (p.x - x) ** 2 + (p.z - z) ** 2;
+          if (d2 < r1 * r1 && d2 >= r0 * r0) found.push(p);
+        }
       }
     }
     return found;
@@ -383,16 +460,26 @@ export class Vegetation {
     this.density = d;
     this.nearRadius = nearRadius;
     this.midRadius = midRadius;
-    this.rebuildLite();
     this.lastRefresh.set(1e9, 0, 1e9);
-    this.colliders.removeTag('vegetation');
+    for (const sv of this.sectors.values()) {
+      if (!sv.ready) continue;
+      this.rebuildLite(sv);
+      for (const _ of this.addColliders(sv)) void _;
+    }
+  }
+
+  /** Collision cylinders for the plants that survive the density setting (replaces the sector's previous ones). */
+  private *addColliders(sv: SectorVeg): Job {
+    const tag = `vegetation:${sv.def.id}`;
+    this.colliders.removeTag(tag);
     for (const [id, spec] of this.specs) {
       if (spec.colliderR <= 0) continue;
-      for (const list of this.placements.get(id)!) for (const p of list) {
+      for (const list of sv.placements.get(id)!) for (const p of list) {
         if (!this.kept(spec, p)) continue;
         const r = spec.colliderR * p.s;
-        this.colliders.add({ x: p.x, z: p.z, r, y0: p.y - 1, y1: p.y + (id === 'rock' ? 1.1 * p.s : spec.colliderH * p.s), tag: 'vegetation' });
+        this.colliders.add({ x: p.x, z: p.z, r, y0: p.y - 1, y1: p.y + (id === 'rock' ? 1.1 * p.s : spec.colliderH * p.s), tag });
       }
+      yield;
     }
   }
 
@@ -402,9 +489,11 @@ export class Vegetation {
     windUniforms.uTime.value = time;
     if ((focus.x - this.lastRefresh.x) ** 2 + (focus.z - this.lastRefresh.z) ** 2 > 64) this.refreshNear(focus.x, focus.z);
     const lim = viewDistance + CELL * 0.71;
-    for (const c of this.cells) {
-      const vis = Math.hypot(c.center.x - cam.x, c.center.z - cam.z) < lim;
-      for (const { mesh } of c.meshes) mesh.visible = vis;
+    for (const sv of this.sectors.values()) {
+      for (const c of sv.cells) {
+        const vis = Math.hypot(c.center.x - cam.x, c.center.z - cam.z) < lim;
+        for (const { mesh } of c.meshes) mesh.visible = vis;
+      }
     }
   }
 
@@ -412,7 +501,7 @@ export class Vegetation {
     const out: Record<string, number> = {};
     for (const [id, spec] of this.specs) {
       let n = 0;
-      for (const list of this.placements.get(id)!) for (const p of list) if (this.kept(spec, p)) n++;
+      for (const sv of this.sectors.values()) for (const list of sv.placements.get(id) ?? []) for (const p of list) if (this.kept(spec, p)) n++;
       out[id] = n;
     }
     for (const [id, pool] of this.pools) out[`${id}_near`] = pool.meshes[0]?.count ?? 0;

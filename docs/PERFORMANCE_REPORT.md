@@ -2,6 +2,18 @@
 
 Measured, not guessed. **Real-device numbers are still missing** — the rows below are from headless Chrome with a *software* GPU (SwiftShader), which is far slower than any phone, so frame times there are meaningless. Draw calls and triangles are real.
 
+## 2026-12-01 · MIC-99 PR 2 · sector streaming + Palm Crescent · phone viewport 390×844 · software GPU
+| Preset | camp / palmbeach / plateau / crescent — triangles | Draw calls | Budget |
+|---|---|---|---|
+| Low | 280k / 241k / 256k / 192k | 71 / 69 / 95 / 56 | ≤300k ✅ |
+| Medium | 347k / 306k / 373k / 264k | 100 / 95 / 120 / 68 | ≤600k ✅ |
+| High | 428k / 399k / 529k / 356k | 117 / 116 / 137 / 71 | — |
+- Scenes run in sequence, so camp can include Palm Crescent still inside its 700 m release distance (2 sectors loaded); that is why camp reads higher than the MIC-97 table. Wreck Coast alone is unchanged.
+- Streaming: longest single step 5–11 ms (job `veg:palm-crescent`); queue budget 4 ms/frame. Heap (desktop headless): 57 MB Wreck only, 73 MB Palm only after Wreck is released.
+- Ocean depth texture is now R8 (was RGBA) while covering all sectors.
+- Bundle: game code +13.7 kB raw / +4.8 kB gzip (201 kB / 68 kB); three.js chunk unchanged.
+- Frame times and phone memory are **not measured** (no real device yet).
+
 ## 2026-11-30 · MIC-97 · after the LOD rework · phone viewport 390×844 · 10:00 game time
 | Preset | camp / beach / jungle — triangles (incl. shadow pass) | Draw calls | Budget |
 |---|---|---|---|

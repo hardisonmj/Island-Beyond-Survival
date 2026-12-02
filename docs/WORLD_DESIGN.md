@@ -81,6 +81,24 @@ Local coordinates (origin at sector centre, world (−1888, 1512)). Sector spans
 
 **Resource distribution** (seeded, deterministic): driftwood sticks on the beach and jungle floor; stones on the beach and in the creek; palm fronds and coconuts under palms; vine fiber on the jungle floor; a starter pile at the crash camp.
 
+## 3b. Sectors and Palm Crescent — built in MIC-99 PR 2
+Sectors are 1024 m squares on a 2 m grid, defined in `SECTORS` (WorldData.ts). Game coordinates stay Wreck-Coast-local until save v2 (PR 4); a sector's offset is added to its local coordinates.
+
+| Sector | Offset (ox, oz) | World centre | Status |
+|---|---|---|---|
+| Wreck Coast | (0, 0) | (−1888, 1512) | Built |
+| Palm Crescent | (1024, 0) | (−864, 1512) | Built (rough) |
+
+Streaming: load within 450 m, release past 700 m. Palm Crescent's west edge continues Black Rock's plateau (its height blends from the Wreck function with weight `smoothstep(−512, −250, x)`, so the shared edge matches exactly), then opens to the beach.
+
+| Feature | Notes |
+|---|---|
+| **Palm Crescent beach** | Long white-sand crescent, `PALM_COASTLINE`; landmark `palm-crescent-beach` |
+| Dense palm fringe, dune grass | Palms and coconuts are the main resources |
+| **Rock pools** | Rock shelf with basins near the plateau foot; landmark `palm-rock-pools`. Rough, needs an art pass |
+| Outer reef | Offshore at ≈190 m |
+
 ## 4. Change log
+- 2026-12-01 — Palm Crescent added as the second sector (MIC-99 PR 2); sector table and streaming distances recorded in 3b.
 - 2026-11-29 — v1: island concept, region map, Wreck Coast sector authored and implemented.
 - 2026-11-30 — Water look: Kahu Creek flows toward its mouth with bank foam; shoreline swash on all beaches (no geography change).

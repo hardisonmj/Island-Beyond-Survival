@@ -7,7 +7,6 @@ import { World } from '../world/World';
 import { Colliders } from '../world/Colliders';
 import { thatchTexture, woodTexture, palmFrondTexture } from '../world/Textures';
 import { rockGeometry } from '../world/VegetationGeometry';
-import { SECTOR } from '../world/WorldData';
 
 export type StructureType = 'leanto' | 'campfire';
 export interface StructureSave { id: number; type: StructureType; x: number; z: number; rot: number }
@@ -158,10 +157,11 @@ export class Structures {
     }
     if (valid) {
       for (const c of this.colliders.query(x, z, r + 1)) {
-        if (Math.hypot(c.x - x, c.z - z) < r + c.r - 0.2) { valid = false; reason = c.tag === 'vegetation' ? 'Blocked by a tree or rock' : 'Something is in the way'; break; }
+        if (Math.hypot(c.x - x, c.z - z) < r + c.r - 0.2) { valid = false; reason = c.tag.startsWith('vegetation') ? 'Blocked by a tree or rock' : 'Something is in the way'; break; }
       }
     }
-    if (valid && (Math.abs(x) > SECTOR.playBounds.maxX - 5 || z < SECTOR.playBounds.minZ + 5)) { valid = false; reason = 'Too far out'; }
+    const pb = this.world.playBounds();
+    if (valid && (x > pb.maxX - 5 || x < pb.minX + 5 || z < pb.minZ + 5)) { valid = false; reason = 'Too far out'; }
     this.ghostValid = valid;
     this.ghostReason = reason;
     this.ghostMat.color.set(valid ? 0x55ff88 : 0xff5544);

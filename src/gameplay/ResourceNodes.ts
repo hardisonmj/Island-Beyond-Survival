@@ -2,9 +2,8 @@
 // only needs the ids that were picked up and when they grow back.
 
 import * as THREE from 'three';
-import { shoreZ } from '../world/Heightfield';
 import { World } from '../world/World';
-import { SECTOR, CLEARINGS } from '../world/WorldData';
+import { SECTOR, SECTORS, CLEARINGS, type SectorDef } from '../world/WorldData';
 import { mulberry32 } from '../util/noise';
 import { rockGeometry } from '../world/VegetationGeometry';
 import { palmFrondTexture, barkTexture } from '../world/Textures';
@@ -16,10 +15,17 @@ export interface ResourceNode { id: number; kind: NodeKind; x: number; y: number
 
 const KIND_ITEM: Record<NodeKind, ItemId> = { stick: 'stick', stone: 'stone', frond: 'frond', coconut: 'coconut', fiber: 'fiber' };
 
+/** Node ids are stable per sector (saves store picked-up ids): Wreck Coast keeps 1, 2, 3 …; later sectors start at index × 1,000,000. */
+const ID_BLOCK = 1_000_000;
+
 export class ResourceNodes {
   readonly group = new THREE.Group();
+  /** Nodes of every loaded sector. */
   readonly nodes: ResourceNode[] = [];
+  private bySector = new Map<string, ResourceNode[]>();
   private meshes = new Map<NodeKind, THREE.InstancedMesh>();
+  private capacity = new Map<NodeKind, number>();
+  private assets!: Record<NodeKind, [THREE.BufferGeometry, THREE.Material]>;
   /** node id -> game-clock second it respawns */
   private gone = new Map<number, number>();
   private grid = new Map<number, ResourceNode[]>();
@@ -31,58 +37,91 @@ export class ResourceNodes {
   private lastZ = Infinity;
   private dirty = true;
 
-  constructor(private world: World, palms: { x: number; z: number }[]) {
+  constructor(private world: World) {
     this.group.name = 'resources';
-    this.place(palms);
-    this.build();
-    this.refreshVisible(CLEARINGS[0].x, CLEARINGS[0].z); // the title screen looks at the crash camp
+    this.assets = this.makeAssets();
   }
 
-  private ok(x: number, z: number): boolean {
-    if (Math.abs(x) > SECTOR.half - 20 || Math.abs(z) > SECTOR.half - 20) return false;
-    if (this.world.height(x, z) < 0.25 || this.world.normalSlope(x, z) > 0.9) return false;
-    return true;
-  }
-
-  private push(kind: NodeKind, x: number, z: number, r: () => number, s = 1): void {
-    if (!this.ok(x, z)) return;
-    this.nodes.push({ id: this.nodes.length + 1, kind, x, y: this.world.height(x, z), z, rot: r() * Math.PI * 2, s: s * (0.85 + r() * 0.3) });
-  }
-
-  private place(palms: { x: number; z: number }[]): void {
-    const r = mulberry32(2026);
-    const scatter = (kind: NodeKind, spacing: number, rule: (inland: number, creek: number) => number) => {
-      for (let z = -SECTOR.half; z < SECTOR.half; z += spacing) for (let x = -SECTOR.half; x < SECTOR.half; x += spacing) {
-        const px = x + r() * spacing, pz = z + r() * spacing;
-        const roll = r();
-        if (roll < rule(shoreZ(px) - pz, this.world.creekDist(px, pz))) this.push(kind, px, pz, r);
-      }
-    };
-    scatter('stick', 15, (inland) => (inland > 4 && inland < 50 ? 0.32 : inland > 90 ? 0.22 : 0.08));
-    scatter('stone', 15, (inland, creek) => (creek < 7 ? 0.7 : inland > -2 && inland < 28 ? 0.3 : 0.03));
-    scatter('fiber', 16, (inland) => (inland > 100 ? 0.16 : 0));
-    for (const p of palms) {
-      if (r() < 0.35) { const a = r() * 6.283, d = 1.5 + r() * 2; this.push('frond', p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, r); }
-      if (r() < 0.3) { const a = r() * 6.283, d = 0.7 + r() * 1.5; this.push('coconut', p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, r); }
-    }
-    // a starter pile near the crash camp so the first minutes teach gathering
-    const camp = CLEARINGS[0];
-    const starter: [NodeKind, number][] = [['stick', 4], ['stone', 3], ['frond', 2], ['coconut', 2]];
-    for (const [kind, n] of starter) for (let i = 0; i < n; i++) {
-      const a = r() * 6.283, d = 4 + r() * 7;
-      this.push(kind, camp.x + Math.cos(a) * d, camp.z + Math.sin(a) * d, r);
-    }
-    for (const n of this.nodes) {
+  /** Scatter a sector's nodes (palms = where its palm trees stand). Cheap enough to do in one go. */
+  addSector(def: SectorDef, palms: { x: number; z: number }[]): void {
+    if (this.bySector.has(def.id)) return;
+    const index = SECTORS.findIndex((d) => d.id === def.id);
+    const list: ResourceNode[] = [];
+    this.bySector.set(def.id, list);
+    this.place(def, index, palms, list);
+    for (const n of list) {
+      this.nodes.push(n);
       const k = this.key(n.x, n.z);
       let arr = this.grid.get(k);
       if (!arr) this.grid.set(k, (arr = []));
       arr.push(n);
+      if (!this.byKind.has(n.kind)) this.byKind.set(n.kind, []);
+      this.byKind.get(n.kind)!.push(n);
+    }
+    this.ensureMeshes();
+    this.dirty = true;
+    if (index === 0) this.refreshVisible(CLEARINGS[0].x, CLEARINGS[0].z); // the title screen looks at the crash camp
+  }
+
+  removeSector(def: SectorDef): void {
+    const list = this.bySector.get(def.id);
+    if (!list) return;
+    const gone = new Set(list);
+    this.bySector.delete(def.id);
+    this.nodes.splice(0, this.nodes.length, ...this.nodes.filter((n) => !gone.has(n)));
+    for (const [k, arr] of this.grid) { const f = arr.filter((n) => !gone.has(n)); if (f.length) this.grid.set(k, f); else this.grid.delete(k); }
+    for (const [k, arr] of this.byKind) this.byKind.set(k, arr.filter((n) => !gone.has(n)));
+    this.dirty = true;
+  }
+
+  private ok(def: SectorDef, x: number, z: number): boolean {
+    if (Math.abs(x - def.ox) > SECTOR.half - 20 || Math.abs(z - def.oz) > SECTOR.half - 20) return false;
+    if (this.world.height(x, z) < 0.25 || this.world.normalSlope(x, z) > 0.9) return false;
+    return true;
+  }
+
+  private push(def: SectorDef, index: number, list: ResourceNode[], kind: NodeKind, x: number, z: number, r: () => number, s = 1): void {
+    if (!this.ok(def, x, z)) return;
+    list.push({ id: index * ID_BLOCK + list.length + 1, kind, x, y: this.world.height(x, z), z, rot: r() * Math.PI * 2, s: s * (0.85 + r() * 0.3) });
+  }
+
+  private place(def: SectorDef, index: number, palms: { x: number; z: number }[], list: ResourceNode[]): void {
+    const r = mulberry32(2026 + index * 7919);
+    const w = this.world;
+    const scatter = (kind: NodeKind, spacing: number, rule: (inland: number, creek: number, x: number, z: number) => number) => {
+      for (let z = -SECTOR.half; z < SECTOR.half; z += spacing) for (let x = -SECTOR.half; x < SECTOR.half; x += spacing) {
+        const px = def.ox + x + r() * spacing, pz = def.oz + z + r() * spacing;
+        const roll = r();
+        if (roll < rule(w.inland(px, pz), w.creekDist(px, pz), px, pz)) this.push(def, index, list, kind, px, pz, r);
+      }
+    };
+    if (def.id === 'palm-crescent') {
+      scatter('stick', 15, (inland) => (inland > 4 && inland < 60 ? 0.3 : inland > 100 ? 0.22 : 0.08));
+      scatter('stone', 15, (inland, _c, x, z) => (w.rockness(x, z) > 0.1 ? 0.55 : inland > -2 && inland < 28 ? 0.2 : 0.03));
+      scatter('fiber', 16, (inland) => (inland > 110 ? 0.16 : 0));
+    } else {
+      scatter('stick', 15, (inland) => (inland > 4 && inland < 50 ? 0.32 : inland > 90 ? 0.22 : 0.08));
+      scatter('stone', 15, (inland, creek) => (creek < 7 ? 0.7 : inland > -2 && inland < 28 ? 0.3 : 0.03));
+      scatter('fiber', 16, (inland) => (inland > 100 ? 0.16 : 0));
+    }
+    for (const p of palms) {
+      if (r() < 0.35) { const a = r() * 6.283, d = 1.5 + r() * 2; this.push(def, index, list, 'frond', p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, r); }
+      if (r() < 0.3) { const a = r() * 6.283, d = 0.7 + r() * 1.5; this.push(def, index, list, 'coconut', p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, r); }
+    }
+    if (def.id === 'wreck-coast') {
+      // a starter pile near the crash camp so the first minutes teach gathering
+      const camp = CLEARINGS[0];
+      const starter: [NodeKind, number][] = [['stick', 4], ['stone', 3], ['frond', 2], ['coconut', 2]];
+      for (const [kind, n] of starter) for (let i = 0; i < n; i++) {
+        const a = r() * 6.283, d = 4 + r() * 7;
+        this.push(def, index, list, kind, camp.x + Math.cos(a) * d, camp.z + Math.sin(a) * d, r);
+      }
     }
   }
 
   private key(x: number, z: number): number { return Math.floor(x / 10 + 100) * 1000 + Math.floor(z / 10 + 100); }
 
-  private build(): void {
+  private makeAssets(): Record<NodeKind, [THREE.BufferGeometry, THREE.Material]> {
     const stickGeo = new THREE.CylinderGeometry(0.035, 0.05, 1.1, 6);
     stickGeo.rotateZ(Math.PI / 2);
     stickGeo.translate(0, 0.05, 0);
@@ -108,16 +147,26 @@ export class ResourceNodes {
       coconut: [coconutGeo, new THREE.MeshStandardMaterial({ color: 0x6b5a2c, roughness: 0.8 })],
       fiber: [fiberGeo, new THREE.MeshLambertMaterial({ color: 0x4d6b2a })],
     };
-    for (const n of this.nodes) { if (!this.byKind.has(n.kind)) this.byKind.set(n.kind, []); this.byKind.get(n.kind)!.push(n); }
+    return mats;
+  }
+
+  /** One instanced mesh per kind, sized for every node of that kind (recreated bigger when a sector adds more). */
+  private ensureMeshes(): void {
     for (const [kind, list] of this.byKind) {
-      const [geo, mat] = mats[kind];
-      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      const have = this.capacity.get(kind) ?? 0;
+      if (list.length <= have) continue;
+      const old = this.meshes.get(kind);
+      if (old) { this.group.remove(old); old.dispose(); }
+      const [geo, mat] = this.assets[kind];
+      const cap = Math.ceil(list.length * 1.25);
+      const mesh = new THREE.InstancedMesh(geo, mat, cap);
       mesh.name = `res_${kind}`;
       mesh.castShadow = kind !== 'frond';
       mesh.receiveShadow = true;
       mesh.count = 0;
       mesh.frustumCulled = false; // only nodes around the player are written, see refreshVisible()
       this.meshes.set(kind, mesh);
+      this.capacity.set(kind, cap);
       this.group.add(mesh);
     }
   }
@@ -127,7 +176,8 @@ export class ResourceNodes {
     const r2 = this.drawRadius * this.drawRadius;
     const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     for (const [kind, list] of this.byKind) {
-      const mesh = this.meshes.get(kind)!;
+      const mesh = this.meshes.get(kind);
+      if (!mesh) continue;
       let i = 0;
       for (const n of list) {
         if (this.gone.has(n.id)) continue;
@@ -187,11 +237,7 @@ export class ResourceNodes {
     this.gone.clear();
     this.dirty = true;
     if (!data) return;
-    for (const [k, v] of Object.entries(data)) {
-      const n = this.nodes[Number(k) - 1];
-      if (!n) continue;
-      this.gone.set(n.id, v);
-    }
+    for (const [k, v] of Object.entries(data)) this.gone.set(Number(k), v); // ids of unloaded sectors too: they regrow the same way
   }
 
   counts(): Record<string, number> {
