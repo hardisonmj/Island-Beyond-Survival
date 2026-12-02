@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import { World } from '../world/World';
 import { Colliders } from '../world/Colliders';
-import { SECTOR } from '../world/WorldData';
 import { CharacterModel } from './CharacterModel';
 import type { Input } from '../input/Input';
 import type { ModeConfig } from '../config/GameModes';
@@ -138,7 +137,7 @@ export class PlayerController {
     this.colliders.resolve(this.pos, PLAYER.radius, this.pos.y, PLAYER.height);
 
     // play-area bounds (rest of the island opens in Phase 2)
-    const b = SECTOR.playBounds;
+    const b = this.world.playBounds();
     const cx = clamp(this.pos.x, b.minX, b.maxX), cz = clamp(this.pos.z, b.minZ, b.maxZ);
     this.boundaryCooldown -= dt;
     if ((cx !== this.pos.x || cz !== this.pos.z) && this.boundaryCooldown <= 0) { this.onBoundary(); this.boundaryCooldown = 6; }

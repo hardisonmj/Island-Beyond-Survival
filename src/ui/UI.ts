@@ -122,9 +122,10 @@ export class UI {
   }
 
   private continueGame(save: SaveData): void {
-    this.game.applySave(save);
-    this.game.start();
-    this.enterGame();
+    void this.game.applySave(save).then(() => {
+      this.game.start();
+      this.enterGame();
+    });
   }
 
   enterGame(): void {

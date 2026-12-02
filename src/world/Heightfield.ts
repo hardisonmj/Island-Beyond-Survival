@@ -8,24 +8,28 @@ import { Simplex2D, smoothstep, lerp, clamp } from '../util/noise';
 const noise = new Simplex2D(1337);
 const noiseB = new Simplex2D(4242);
 
-export function shoreZ(x: number): number {
-  const pts = COASTLINE;
+/** Catmull-Rom shoreline through hand-placed control points: z of the waterline for a given x. */
+export function catmullShore(pts: ReadonlyArray<[number, number]>, x: number): number {
   if (x <= pts[0][0]) return pts[0][1];
   for (let i = 0; i < pts.length - 1; i++) {
     const [x1, z1] = pts[i];
     const [x2, z2] = pts[i + 1];
     if (x <= x2) {
-      // Catmull-Rom between p1 and p2 for a natural, non-faceted shoreline
       const z0 = pts[Math.max(0, i - 1)][1];
       const z3 = pts[Math.min(pts.length - 1, i + 2)][1];
       const t = (x - x1) / (x2 - x1);
       const t2 = t * t, t3 = t2 * t;
-      const base = 0.5 * (2 * z1 + (-z0 + z2) * t + (2 * z0 - 5 * z1 + 4 * z2 - z3) * t2 + (-z0 + 3 * z1 - 3 * z2 + z3) * t3);
-      // small authored-feeling wobble so the beach isn't a perfect curve
-      return base + 4 * noise.noise(x * 0.012, 7.3) + 1.5 * noise.noise(x * 0.05, 1.1);
+      return 0.5 * (2 * z1 + (-z0 + z2) * t + (2 * z0 - 5 * z1 + 4 * z2 - z3) * t2 + (-z0 + 3 * z1 - 3 * z2 + z3) * t3);
     }
   }
   return pts[pts.length - 1][1];
+}
+
+export function shoreZ(x: number): number {
+  const pts = COASTLINE;
+  // small authored-feeling wobble so the beach isn't a perfect curve
+  if (x <= pts[0][0] || x > pts[pts.length - 1][0]) return catmullShore(pts, x);
+  return catmullShore(pts, x) + 4 * noise.noise(x * 0.012, 7.3) + 1.5 * noise.noise(x * 0.05, 1.1);
 }
 
 /** Creek centreline: the authored points smoothed into a dense polyline (shared by terrain and water). */
@@ -107,12 +111,30 @@ export function analyticHeight(x: number, z: number, withChannel = true): number
   return h;
 }
 
-export interface TerrainInfo { h: number; inland: number; slope: number; creek: number; creekT: number; cliff: number }
-
 export interface BakedGrids { heights: Float32Array; creekD: Float32Array }
 
+/** The authored geography of one sector, in sector-local metres. Everything else reads the baked grid. */
+export interface SectorShape {
+  /** Terrain height; `withChannel=false` leaves out the creek bed (bank height). */
+  height(x: number, z: number, withChannel?: boolean): number;
+  /** z of the waterline at x. */
+  shoreZ(x: number): number;
+  creek(x: number, z: number): { d: number; t: number };
+  /** Surface of the creek water at a point (bank height minus the bed), only meaningful near the channel. */
+  creekLevel(x: number, z: number): number;
+  /** Extra bare-rock weight 0..1 for the surface (rock shelves); omitted where slope alone decides. */
+  rock?(x: number, z: number): number;
+}
+
+export const WRECK_SHAPE: SectorShape = {
+  height: analyticHeight,
+  shoreZ,
+  creek: creekDistance,
+  creekLevel: (x, z) => Math.max(0.05, analyticHeight(x, z, false) - 0.55),
+};
+
 /** Samples the authored shape onto the sector's 2 m grid. Pure and deterministic, so it can run in a Web Worker. */
-export function bakeGrids(): BakedGrids {
+export function bakeGrids(shape: SectorShape = WRECK_SHAPE): BakedGrids {
   const n = SECTOR.size / SECTOR.gridStep + 1;
   const heights = new Float32Array(n * n);
   const creekD = new Float32Array(n * n);
@@ -120,8 +142,8 @@ export function bakeGrids(): BakedGrids {
     const z = -SECTOR.half + j * SECTOR.gridStep;
     for (let i = 0; i < n; i++) {
       const x = -SECTOR.half + i * SECTOR.gridStep;
-      heights[j * n + i] = analyticHeight(x, z);
-      creekD[j * n + i] = creekDistance(x, z).d;
+      heights[j * n + i] = shape.height(x, z);
+      creekD[j * n + i] = shape.creek(x, z).d;
     }
   }
   return { heights, creekD };
@@ -136,7 +158,8 @@ export class Heightfield {
   readonly creekD: Float32Array;
 
   /** Pass grids baked elsewhere (the worker); without them the grid is baked here on the calling thread. */
-  constructor(baked: BakedGrids = bakeGrids()) {
+  constructor(baked?: BakedGrids, readonly shape: SectorShape = WRECK_SHAPE) {
+    baked ??= bakeGrids(shape);
     this.n = SECTOR.size / this.step + 1;
     this.heights = baked.heights;
     this.creekD = baked.creekD;
@@ -155,36 +178,13 @@ export class Heightfield {
   }
 
   height(x: number, z: number): number {
-    if (Math.abs(x) > this.half || Math.abs(z) > this.half) return analyticHeight(x, z);
+    if (Math.abs(x) > this.half || Math.abs(z) > this.half) return this.shape.height(x, z);
     return this.gridAt(this.heights, x, z);
   }
 
   creekDist(x: number, z: number): number {
     if (Math.abs(x) > this.half || Math.abs(z) > this.half) return 999;
     return this.gridAt(this.creekD, x, z);
-  }
-
-  normalSlope(x: number, z: number): number {
-    const e = this.step;
-    const dx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e);
-    const dz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e);
-    return Math.sqrt(dx * dx + dz * dz); // rise over run
-  }
-
-  info(x: number, z: number): TerrainInfo {
-    return {
-      h: this.height(x, z),
-      inland: shoreZ(x) - z,
-      slope: this.normalSlope(x, z),
-      creek: this.creekDist(x, z),
-      creekT: creekDistance(x, z).t,
-      cliff: smoothstep(HEADLAND.x0, HEADLAND.x1, x),
-    };
-  }
-
-  /** Creek water surface height at a point (only meaningful near the channel). */
-  creekWaterLevel(x: number, z: number): number {
-    return Math.max(0.05, analyticHeight(x, z, false) - 0.55);
   }
 }
 

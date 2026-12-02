@@ -5,13 +5,15 @@ import * as THREE from 'three';
 import { EventBus } from './EventBus';
 import { shoreZ } from '../world/Heightfield';
 import { World } from '../world/World';
+import type { SectorDef } from '../world/WorldData';
 import { Terrain, surfaceAt } from '../world/Terrain';
 import { Ocean, buildCreekWater } from '../world/Ocean';
 import { Environment, DAY_LENGTH_MINUTES } from '../world/Environment';
 import { Vegetation } from '../world/Vegetation';
 import { Colliders } from '../world/Colliders';
 import { buildProps } from '../world/Props';
-import { SPAWN, SECTOR } from '../world/WorldData';
+import { SPAWN, SECTORS } from '../world/WorldData';
+import { SliceQueue } from '../util/SliceQueue';
 import { PlayerController } from '../player/PlayerController';
 import { CameraRig, type View } from '../camera/CameraRig';
 import { Input } from '../input/Input';
@@ -40,6 +42,8 @@ export class Game {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly world: World;
+  /** Streaming work (terrain chunks, plants) spread over frames, a few milliseconds each. */
+  readonly streamQueue = new SliceQueue();
   readonly colliders = new Colliders();
   readonly env: Environment;
   readonly terrain: Terrain;
@@ -96,19 +100,32 @@ export class Game {
     onProgress(0.1, 'Shaping the island');
     this.world = world;
     onProgress(0.35, 'Laying sand and stone');
-    this.terrain = new Terrain(this.world);
+    this.terrain = new Terrain(this.world, this.streamQueue);
     this.scene.add(this.terrain.group);
     this.env = new Environment(this.scene);
-    this.ocean = new Ocean(this.world);
+    this.ocean = new Ocean(this.world, this.streamQueue);
     this.scene.add(this.ocean.mesh, buildCreekWater(this.world));
     onProgress(0.55, 'Growing the jungle');
-    this.vegetation = new Vegetation(this.world, this.colliders);
+    this.vegetation = new Vegetation(this.world, this.colliders, this.streamQueue);
     this.vegetation.bakeImpostors(this.renderer);
     this.scene.add(this.vegetation.group);
     this.scene.add(buildProps(this.world, this.colliders));
     onProgress(0.8, 'Washing up supplies');
-    this.resources = new ResourceNodes(this.world, this.vegetation.palmSpots);
+    this.resources = new ResourceNodes(this.world);
     this.scene.add(this.resources.group);
+    // the sector we start in grows now; the others as the player nears them (World.update), a few ms per frame
+    const growResources = (d: SectorDef, palms: { x: number; z: number }[]) => this.resources.addSector(d, palms);
+    for (const id of this.world.loadedIds()) this.vegetation.addSector(SECTORS.find((d) => d.id === id)!, true, growResources);
+    this.world.onSectorLoaded((def) => {
+      this.terrain.addSector(def);
+      this.ocean.addSector(def);
+      this.vegetation.addSector(def, false, growResources);
+    });
+    this.world.onSectorUnloaded((def) => {
+      this.terrain.removeSector(def);
+      this.vegetation.removeSector(def);
+      this.resources.removeSector(def);
+    });
     this.structures = new Structures(this.world, this.colliders, this.scene);
     this.scene.add(this.structures.group);
 
@@ -350,7 +367,7 @@ export class Game {
     return where !== 'none';
   }
 
-  applySave(d: SaveData): void {
+  async applySave(d: SaveData): Promise<void> {
     this.mode = MODES[d.mode] || MODES.realistic;
     this.clock = d.clock || 0;
     this.env.day = d.day || 1;
@@ -359,7 +376,10 @@ export class Game {
     this.resources.load(d.resources);
     this.structures.load(d.structures);
     this.survival.load(d.survival);
-    const b = SECTOR.playBounds;
+    // bring in the sectors around the saved position before standing there (the title screen covers the work)
+    await this.world.settle(d.player.x, d.player.z);
+    this.streamQueue.drain();
+    const b = this.world.playBounds();
     const x = Math.min(b.maxX, Math.max(b.minX, d.player.x)), z = Math.min(b.maxZ, Math.max(b.minZ, d.player.z));
     this.player.spawn(x, z, d.player.yaw || 0);
     this.player.stamina = d.player.stamina ?? 100;
@@ -416,6 +436,8 @@ export class Game {
     this.survival.update(dt, this.mode, { sprinting: inp.sprinting && this.player.speed > 4.5, nearFire, swimming: this.player.swimming });
     if (this.survival.downed) this.handleDowned();
 
+    this.world.update(this.player.pos.x, this.player.pos.z);
+    this.streamQueue.run(4);
     this.resources.update(this.clock, this.player.pos.x, this.player.pos.z);
     this.env.update(dt, this.player.pos);
 

@@ -6,6 +6,8 @@
 // Sector origin in island world coordinates: (-1888, 1512) — see WORLD_DESIGN.md §2.
 
 export const SECTOR = {
+  // Constants shared by every sector (all are 1024 m squares on a 2 m grid). `id`/`name`/`worldOrigin`/`playBounds`
+  // describe the first sector, Wreck Coast; the full list is SECTORS below.
   id: 'wreck-coast',
   name: 'Wreck Coast',
   size: 1024,
@@ -58,4 +60,42 @@ export const SPAWN = { x: -34, z: 22, yaw: Math.atan2(-(92 + 34), -(248 - 22)) }
 export const CLEARINGS: ReadonlyArray<{ x: number; z: number; r: number }> = [
   { x: -34, z: 22, r: 14 },
   { x: -40, z: -260, r: 16 },
+];
+
+// ---------------------------------------------------------------------------------------------
+// Streamed sectors (MIC-99). Game coordinates stay Wreck-Coast-local until save format v2 (PR 4):
+// a sector's offset (ox, oz) is where its centre sits in those coordinates. Every sector is
+// 1024 m square, so sectors tile on a 1024 m grid and neighbours share an edge of grid samples.
+export interface SectorDef {
+  id: string;
+  name: string;
+  /** Centre of the sector in game coordinates (metres). */
+  ox: number;
+  oz: number;
+  /** Centre in island world coordinates (docs/WORLD_DESIGN.md). */
+  worldOrigin: { x: number; z: number };
+  /** Where the player may walk, relative to the sector centre. */
+  playBounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+}
+
+export const SECTORS: ReadonlyArray<SectorDef> = [
+  { id: 'wreck-coast', name: 'Wreck Coast', ox: 0, oz: 0, worldOrigin: { x: -1888, z: 1512 }, playBounds: SECTOR.playBounds },
+  { id: 'palm-crescent', name: 'Palm Crescent', ox: 1024, oz: 0, worldOrigin: { x: -864, z: 1512 }, playBounds: { minX: -490, maxX: 490, minZ: -490, maxZ: 480 } },
+];
+
+/** A sector is requested when the player is within this many metres of its edge, and released beyond UNLOAD. */
+export const STREAM = { loadDistance: 450, unloadDistance: 700 };
+
+/** Palm Crescent shoreline (sector-local metres): the plateau of Black Rock Point settles into a long white crescent. */
+export const PALM_COASTLINE: ReadonlyArray<[number, number]> = [
+  [-560, 274], [-512, 272], [-440, 262], [-360, 236], [-270, 200], [-170, 162], [-60, 138],
+  [50, 130], [160, 142], [270, 170], [370, 214], [450, 262], [512, 300], [560, 318],
+];
+
+/** How far the Black Rock plateau reaches into Palm Crescent before the beach takes over (m from its west edge). */
+export const PALM_TAPER = { x0: -512, x1: -250 };
+
+export const PALM_LANDMARKS: ReadonlyArray<Landmark> = [
+  { id: 'palm-crescent-beach', name: 'Palm Crescent', x: 1024 + 50, z: 120, note: 'Long white beach with a fringe of coconut palms.' },
+  { id: 'palm-rock-pools', name: 'The Rock Pools', x: 1024 - 330, z: 215, note: 'Black rock shelf with tidal pools where the plateau meets the beach.' },
 ];
