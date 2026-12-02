@@ -2,14 +2,14 @@ import * as THREE from 'three';
 // Test hooks, only with ?qa in the URL (players never see them). Same idea as Dino World:
 // tests and the UAT Specialist drive the real game through window.__qa.
 // Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
-// Palm Crescent scenes: plateau, rockpools, palmbeach, crescent (they stream in as you arrive)
+// Palm Crescent scenes: plateau, rockpools, palmbeach, crescent; Elder Grove scenes: grove, spring (they stream in as you arrive)
 //              &at=x,z[,yaw[,pitch]] (exact spot) &stats (performance overlay)
 
 import type { Game } from '../core/Game';
 import type { UI } from '../ui/UI';
 import type { ItemId } from '../config/Items';
 import type { ModeId } from '../config/GameModes';
-import { LANDMARKS, PALM_LANDMARKS, SECTORS } from '../world/WorldData';
+import { LANDMARKS, PALM_LANDMARKS, ELDER_LANDMARKS, SECTORS } from '../world/WorldData';
 
 const SCENES: Record<string, { x: number; z: number; yaw: number }> = {
   camp: { x: -34, z: 22, yaw: Math.PI },
@@ -26,6 +26,8 @@ const SCENES: Record<string, { x: number; z: number; yaw: number }> = {
   rockpools: { x: 1024 - 232, z: 150, yaw: Math.PI },
   palmbeach: { x: 1024 + 60, z: 110, yaw: 0 },
   crescent: { x: 1024 + 330, z: 150, yaw: 2.6 },
+  grove: { x: 60, z: -1010, yaw: 0 }, // Elder Grove, facing the Grandfather Fig
+  spring: { x: -95, z: -1340, yaw: Math.PI }, // Kahu Spring, looking down the creek
 };
 
 export function installQA(game: Game, ui: UI): void {
@@ -83,7 +85,7 @@ export function installQA(game: Game, ui: UI): void {
     }),
     scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); },
     scenes: () => Object.keys(SCENES),
-    landmarks: () => [...LANDMARKS, ...PALM_LANDMARKS],
+    landmarks: () => [...LANDMARKS, ...PALM_LANDMARKS, ...ELDER_LANDMARKS],
     hour: (h: number) => game.env.setHour(h, game.player.pos),
     view: (v: 'first' | 'third') => game.setView(v),
     mode: (m: ModeId) => game.setMode(m),

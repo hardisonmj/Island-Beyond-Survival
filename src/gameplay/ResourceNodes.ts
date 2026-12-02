@@ -99,6 +99,11 @@ export class ResourceNodes {
       scatter('stick', 15, (inland) => (inland > 4 && inland < 60 ? 0.3 : inland > 100 ? 0.22 : 0.08));
       scatter('stone', 15, (inland, _c, x, z) => (w.rockness(x, z) > 0.1 ? 0.55 : inland > -2 && inland < 28 ? 0.2 : 0.03));
       scatter('fiber', 16, (inland) => (inland > 110 ? 0.16 : 0));
+    } else if (def.id === 'elder-grove') {
+      // fallen branches and vines under the giants: the stock for the future treehouse
+      scatter('stick', 14, () => 0.3);
+      scatter('stone', 15, (_inland, creek) => (creek < 7 ? 0.7 : 0.03));
+      scatter('fiber', 14, () => 0.2);
     } else {
       scatter('stick', 15, (inland) => (inland > 4 && inland < 50 ? 0.32 : inland > 90 ? 0.22 : 0.08));
       scatter('stone', 15, (inland, creek) => (creek < 7 ? 0.7 : inland > -2 && inland < 28 ? 0.3 : 0.03));

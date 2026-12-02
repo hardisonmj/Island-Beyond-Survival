@@ -32,10 +32,9 @@ export function shoreZ(x: number): number {
   return catmullShore(pts, x) + 4 * noise.noise(x * 0.012, 7.3) + 1.5 * noise.noise(x * 0.05, 1.1);
 }
 
-/** Creek centreline: the authored points smoothed into a dense polyline (shared by terrain and water). */
-export const CREEK_PATH: ReadonlyArray<[number, number]> = (() => {
+/** A hand-placed path smoothed into a dense polyline (Catmull-Rom, 12 samples per segment). */
+export function smoothPath(P: ReadonlyArray<[number, number]>): [number, number][] {
   const out: [number, number][] = [];
-  const P = CREEK;
   for (let i = 0; i < P.length - 1; i++) {
     const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
     for (let k = 0; k < 12; k++) {
@@ -46,30 +45,54 @@ export const CREEK_PATH: ReadonlyArray<[number, number]> = (() => {
   }
   out.push([P[P.length - 1][0], P[P.length - 1][1]]);
   return out;
-})();
-const CREEK_LEN: number[] = [0];
-for (let i = 1; i < CREEK_PATH.length; i++) CREEK_LEN.push(CREEK_LEN[i - 1] + Math.hypot(CREEK_PATH[i][0] - CREEK_PATH[i - 1][0], CREEK_PATH[i][1] - CREEK_PATH[i - 1][1]));
-const CREEK_MIN_X = Math.min(...CREEK_PATH.map((p) => p[0])), CREEK_MAX_X = Math.max(...CREEK_PATH.map((p) => p[0]));
-
-/** Distance to the creek centreline and the 0..1 position along it (0 = source, 1 = mouth). */
-export function creekDistance(x: number, z: number): { d: number; t: number } {
-  if (x < CREEK_MIN_X - 80 || x > CREEK_MAX_X + 80) return { d: 999, t: 0 };
-  let best = Infinity, bestT = 0;
-  const total = CREEK_LEN[CREEK_LEN.length - 1];
-  for (let i = 0; i < CREEK_PATH.length - 1; i++) {
-    const [ax, az] = CREEK_PATH[i];
-    const [bx, bz] = CREEK_PATH[i + 1];
-    const dx = bx - ax, dz = bz - az;
-    const len2 = dx * dx + dz * dz;
-    const u = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1);
-    const d = Math.hypot(x - (ax + dx * u), z - (az + dz * u));
-    if (d < best) { best = d; bestT = (CREEK_LEN[i] + u * Math.sqrt(len2)) / total; }
-  }
-  return { d: best, t: bestT };
 }
 
-/** The authored shape. `withChannel=false` gives the bank height used for the creek's water level. */
-export function analyticHeight(x: number, z: number, withChannel = true): number {
+/** Distance-to-centreline query for a smoothed path: `d` in metres and `t` 0..1 along it (0 = source). Shared by terrain and water. */
+export function makeCreek(path: ReadonlyArray<[number, number]>): (x: number, z: number) => { d: number; t: number } {
+  const len: number[] = [0];
+  for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  const minX = Math.min(...path.map((p) => p[0])), maxX = Math.max(...path.map((p) => p[0]));
+  const total = len[len.length - 1];
+  return (x, z) => {
+    if (x < minX - 80 || x > maxX + 80) return { d: 999, t: 0 };
+    let best = Infinity, bestT = 0;
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, az] = path[i];
+      const [bx, bz] = path[i + 1];
+      const dx = bx - ax, dz = bz - az;
+      const len2 = dx * dx + dz * dz;
+      const u = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1);
+      const d = Math.hypot(x - (ax + dx * u), z - (az + dz * u));
+      if (d < best) { best = d; bestT = (len[i] + u * Math.sqrt(len2)) / total; }
+    }
+    return { d: best, t: bestT };
+  };
+}
+
+/** Creek centreline of Kahu Creek (Wreck Coast coordinates). */
+export const CREEK_PATH: ReadonlyArray<[number, number]> = smoothPath(CREEK);
+
+/** Distance to the creek centreline and the 0..1 position along it (0 = source, 1 = mouth). */
+export const creekDistance = makeCreek(CREEK_PATH);
+
+/**
+ * Carve a creek valley and channel into bank height `h`. `d` = distance to the centreline, `s` = metres inland.
+ * Shared by every sector the creek crosses, so the carve is identical on both sides of a border.
+ */
+export function carveCreek(h: number, d: number, s: number, withChannel: boolean): number {
+  if (d < 60 && s > -20) {
+    const valley = (1 - smoothstep(6, 45, d)) * (2.5 + 0.06 * Math.min(Math.max(s, 0), 300));
+    const before = h;
+    h -= valley * smoothstep(5, 60, s) * 0.7;
+    // the valley floor climbs gently inland and never dips below sea level (no flooded valleys)
+    if (s > 0) h = Math.max(h, Math.min(before, 1.2 + 0.03 * s));
+    if (withChannel) h -= 1.4 * (1 - smoothstep(1.5, 6, d)) * smoothstep(-15, 8, s);
+  }
+  return h;
+}
+
+/** Wreck Coast ground before the creek is cut into it (also the foothills that continue north into Elder Grove). */
+export function baseHeight(x: number, z: number): number {
   const shore = shoreZ(x);
   const d = z - shore; // >0 sea, <0 land
   const s = -d;
@@ -98,17 +121,12 @@ export function analyticHeight(x: number, z: number, withChannel = true): number
     h = Math.max(h, -40);
   }
 
-  // Kahu Creek valley and channel
-  const c = creekDistance(x, z);
-  if (c.d < 60 && s > -20) {
-    const valley = (1 - smoothstep(6, 45, c.d)) * (2.5 + 0.06 * Math.min(Math.max(s, 0), 300));
-    const before = h;
-    h -= valley * smoothstep(5, 60, s) * 0.7;
-    // the valley floor climbs gently inland and never dips below sea level (no flooded valleys)
-    if (s > 0) h = Math.max(h, Math.min(before, 1.2 + 0.03 * s));
-    if (withChannel) h -= 1.4 * (1 - smoothstep(1.5, 6, c.d)) * smoothstep(-15, 8, s);
-  }
   return h;
+}
+
+/** The authored shape. `withChannel=false` gives the bank height used for the creek's water level. */
+export function analyticHeight(x: number, z: number, withChannel = true): number {
+  return carveCreek(baseHeight(x, z), creekDistance(x, z).d, shoreZ(x) - z, withChannel);
 }
 
 export interface BakedGrids { heights: Float32Array; creekD: Float32Array }

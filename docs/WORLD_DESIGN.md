@@ -34,11 +34,11 @@ A remote volcanic island in the tropical Pacific, 6.0 km east–west × 4.4 km n
 | # | Region | World centre | Biome / character | Key resources | Wildlife (Phase 5) | Phase |
 |---|---|---|---|---|---|---|
 | 1 | **Wreck Coast** (start) | (−1888, 1512) | White-sand crescent bay, palm fringe, rainforest edge, basalt headland, lagoon, reef | Driftwood, stone, fronds, coconuts, vine fiber, fresh water | Crabs, sea turtles, parrots, reef fish | **1 (built)** |
-| 2 | Palm Crescent | (−300, 1900) | Long white beaches, natural rock pools | Shellfish, salt, coconuts | Turtles nesting, crabs | 2 |
+| 2 | Palm Crescent | (−864, 1512) (moved from (−300, 1900) to sit beside Wreck Coast, see §3b) | Long white beaches, natural rock pools | Shellfish, salt, coconuts | Turtles nesting, crabs | 2 |
 | 3 | Mangrove Delta | (1600, 1500) | Rio Lento mouth, mangrove maze, mudflats | Mangrove wood, crabs, fish traps | Crabs, rays, monitor lizards | 2 |
 | 4 | Black Rock Cliffs | (2600, 300) | Windward basalt cliffs to 60 m, sea stacks | Obsidian, bird eggs | Seabirds, frigatebirds | 2 |
 | 5 | Great Rainforest | (−600, 200) | Dense multi-layer rainforest | Hardwood, vines, fruit, medicinal plants | Monkeys, toucans, frogs, snakes | 2 |
-| 6 | **Elder Grove** | (−1300, −400) | Ancient giant figs and kapoks (40–60 m) | Massive trunks for **treehouse settlement** | Monkeys, large birds | 2/4 |
+| 6 | **Elder Grove** | (−1888, 488) (moved from (−1300, −400) to sit directly north of Wreck Coast, see §3b) | Ancient giant figs and kapoks (40–60 m) | Massive trunks for **treehouse settlement** | Monkeys, large birds | 2/4 |
 | 7 | Bamboo Hollow | (−1500, −1300) | Bamboo forest in a sheltered valley | Bamboo (pipes, rafts, building) | Boars, birds | 2 |
 | 8 | Twin Falls | (−400, −300) | Two 25 m waterfalls into natural swimming pools | Fresh water, fish | Frogs, kingfishers | 2 |
 | 9 | Cascade Gorge | (700, −500) | River gorge, stepped falls | Clay, fish | Boars | 2 |
@@ -88,6 +88,7 @@ Sectors are 1024 m squares on a 2 m grid, defined in `SECTORS` (WorldData.ts). G
 |---|---|---|---|
 | Wreck Coast | (0, 0) | (−1888, 1512) | Built |
 | Palm Crescent | (1024, 0) | (−864, 1512) | Built (rough) |
+| Elder Grove | (0, −1024) | (−1888, 488) | Built (first pass) |
 
 Streaming: load within 450 m, release past 700 m. Palm Crescent's west edge continues Black Rock's plateau (its height blends from the Wreck function with weight `smoothstep(−512, −250, x)`, so the shared edge matches exactly), then opens to the beach.
 
@@ -98,7 +99,22 @@ Streaming: load within 450 m, release past 700 m. Palm Crescent's west edge cont
 | **Rock pools** | Rock shelf with basins near the plateau foot; landmark `palm-rock-pools`. Rough, needs an art pass |
 | Outer reef | Offshore at ≈190 m |
 
+### Elder Grove
+Directly north of Wreck Coast: Kahu Creek's foothills carry on across the border (the border samples are Wreck Coast's own, so there is no seam), climb gently toward Mount Tamarau (about 62 m at the border to about 130 m at the north edge) and open into a shallow bowl around the grove's heart.
+
+| Feature | Local position | Notes |
+|---|---|---|
+| **Kahu Creek upper reach** | source (−95, −360) → joins Wreck Coast's creek at (−150, 484) | Same valley and channel carve as Wreck Coast, continued; water ribbon is built when the sector loads. Source is a round spring basin |
+| **The Grandfather Fig** | (60, −40) | Oldest tree on the island (giant-tree model at 1.6× scale, ≈50–70 m); glade r 20 m kept clear |
+| Seven great trees | ring r 40–54 m round the Grandfather Fig | Authored giants, 1.2–1.4× scale. The future treehouse settlement site |
+| Giant trees (scattered) | whole sector | 40–55% of 80 m cells, away from the creek and steep ground |
+| Forest | whole sector | Dense rainforest, thick ferns, boulders along the creek; **no palms** |
+| Resources | whole sector | Sticks, stones (creek), vine fibre; ids from 2,000,000 |
+
+World position moved from the original region map (−1300, −400) so the player can walk there from the start: sectors tile on a 1024 m grid from Wreck Coast. Giant trees share one model (figs and kapoks are not yet distinct species): **Incomplete**, art pass needed.
+
 ## 4. Change log
+- 2026-12-02 — Elder Grove added as the third sector (MIC-99 PR 3); region centre moved to (−1888, 488); Kahu Creek's upper reach authored.
 - 2026-12-01 — Palm Crescent added as the second sector (MIC-99 PR 2); sector table and streaming distances recorded in 3b.
 - 2026-11-29 — v1: island concept, region map, Wreck Coast sector authored and implemented.
 - 2026-11-30 — Water look: Kahu Creek flows toward its mouth with bank foam; shoreline swash on all beaches (no geography change).

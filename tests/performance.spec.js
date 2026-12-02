@@ -6,12 +6,12 @@ import { openGame, qa, state, waitGame, expect } from './game.js';
 const BUDGET = { low: 300_000, medium: 600_000 };
 
 for (const [preset, max] of Object.entries(BUDGET)) {
-  test(`${preset} preset stays within ${max / 1000}k triangles at camp, beach, jungle and Palm Crescent`, async ({ page }) => {
+  test(`${preset} preset stays within ${max / 1000}k triangles at camp, beach, jungle, Palm Crescent and Elder Grove`, async ({ page }) => {
     await openGame(page);
     await qa(page, 'quality', preset);
-    for (const scene of ['camp', 'beach', 'jungle', 'palmbeach', 'plateau']) {
+    for (const scene of ['camp', 'beach', 'jungle', 'palmbeach', 'plateau', 'grove']) {
       await qa(page, 'scene', scene);
-      await qa(page, 'settle'); // Palm Crescent streams in; wait for it so the budget covers it
+      await qa(page, 'settle'); // Palm Crescent and Elder Grove stream in; wait for it so the budget covers it
       await qa(page, 'hour', 10);
       await waitGame(page, 1.5);
       const s = await state(page);
