@@ -109,7 +109,25 @@ export function analyticHeight(x: number, z: number, withChannel = true): number
 
 export interface TerrainInfo { h: number; inland: number; slope: number; creek: number; creekT: number; cliff: number }
 
-/** Baked grid. Everything gameplay-side reads from this, never from analyticHeight directly. */
+export interface BakedGrids { heights: Float32Array; creekD: Float32Array }
+
+/** Samples the authored shape onto the sector's 2 m grid. Pure and deterministic, so it can run in a Web Worker. */
+export function bakeGrids(): BakedGrids {
+  const n = SECTOR.size / SECTOR.gridStep + 1;
+  const heights = new Float32Array(n * n);
+  const creekD = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) {
+    const z = -SECTOR.half + j * SECTOR.gridStep;
+    for (let i = 0; i < n; i++) {
+      const x = -SECTOR.half + i * SECTOR.gridStep;
+      heights[j * n + i] = analyticHeight(x, z);
+      creekD[j * n + i] = creekDistance(x, z).d;
+    }
+  }
+  return { heights, creekD };
+}
+
+/** Baked grid. Everything gameplay-side reads from this (through World), never from analyticHeight directly. */
 export class Heightfield {
   readonly n: number;
   readonly step = SECTOR.gridStep;
@@ -117,18 +135,11 @@ export class Heightfield {
   readonly heights: Float32Array;
   readonly creekD: Float32Array;
 
-  constructor() {
+  /** Pass grids baked elsewhere (the worker); without them the grid is baked here on the calling thread. */
+  constructor(baked: BakedGrids = bakeGrids()) {
     this.n = SECTOR.size / this.step + 1;
-    this.heights = new Float32Array(this.n * this.n);
-    this.creekD = new Float32Array(this.n * this.n);
-    for (let j = 0; j < this.n; j++) {
-      const z = -this.half + j * this.step;
-      for (let i = 0; i < this.n; i++) {
-        const x = -this.half + i * this.step;
-        this.heights[j * this.n + i] = analyticHeight(x, z);
-        this.creekD[j * this.n + i] = creekDistance(x, z).d;
-      }
-    }
+    this.heights = baked.heights;
+    this.creekD = baked.creekD;
   }
 
   private gridAt(arr: Float32Array, x: number, z: number): number {

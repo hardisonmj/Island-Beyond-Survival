@@ -3,7 +3,8 @@
 // Chunks are the unit of streaming: Phase 2 loads/unloads them as the island grows.
 
 import * as THREE from 'three';
-import { Heightfield, analyticHeight, farIslandHeight, shoreZ } from './Heightfield';
+import { analyticHeight, farIslandHeight, shoreZ } from './Heightfield';
+import { World } from './World';
 import { SECTOR } from './WorldData';
 import { sandDetail, soilDetail, rockDetail } from './Textures';
 import { Simplex2D, smoothstep, clamp } from '../util/noise';
@@ -28,11 +29,11 @@ const C = {
 
 const tmp = new THREE.Color();
 /** Biome colour + detail-texture blend (sand, soil, rock) for a terrain point. */
-export function surfaceAt(hf: Heightfield, x: number, z: number, outColor: THREE.Color, outBlend: number[]): void {
-  const h = hf.height(x, z);
+export function surfaceAt(world: World, x: number, z: number, outColor: THREE.Color, outBlend: number[]): void {
+  const h = world.height(x, z);
   const inland = shoreZ(x) - z;
-  const slope = hf.normalSlope(x, z);
-  const creek = hf.creekDist(x, z);
+  const slope = world.normalSlope(x, z);
+  const creek = world.creekDist(x, z);
   const n = tint.noise(x * 0.03, z * 0.03);
   const n2 = tint.noise(x * 0.008 + 50, z * 0.008);
   let sand = 0, soil = 0, rock = 0;
@@ -104,7 +105,7 @@ function makeMaterial(): THREE.MeshStandardMaterial {
   return mat;
 }
 
-function buildChunkGeometry(hf: Heightfield, x0: number, z0: number, segs: number): THREE.BufferGeometry {
+function buildChunkGeometry(world: World, x0: number, z0: number, segs: number): THREE.BufferGeometry {
   const vertsPerSide = segs + 1;
   const step = CHUNK / segs;
   const positions: number[] = [];
@@ -119,13 +120,13 @@ function buildChunkGeometry(hf: Heightfield, x0: number, z0: number, segs: numbe
   for (let j = 0; j < vertsPerSide; j++) {
     for (let i = 0; i < vertsPerSide; i++) {
       const x = x0 + i * step, z = z0 + j * step;
-      const h = hf.height(x, z);
+      const h = world.height(x, z);
       positions.push(x, h, z);
-      const nx = hf.height(x - e, z) - hf.height(x + e, z);
-      const nz = hf.height(x, z - e) - hf.height(x, z + e);
+      const nx = world.height(x - e, z) - world.height(x + e, z);
+      const nz = world.height(x, z - e) - world.height(x, z + e);
       const len = Math.hypot(nx, 2 * e, nz);
       normals.push(nx / len, (2 * e) / len, nz / len);
-      surfaceAt(hf, x, z, col, bl);
+      surfaceAt(world, x, z, col, bl);
       colors.push(col.r, col.g, col.b);
       blends.push(bl[0], bl[1], bl[2]);
     }
@@ -171,7 +172,7 @@ export class Terrain {
   readonly chunks: THREE.LOD[] = [];
   private material = makeMaterial();
 
-  constructor(hf: Heightfield) {
+  constructor(world: World) {
     this.group.name = 'terrain';
     const n = SECTOR.size / CHUNK;
     for (let cj = 0; cj < n; cj++) {
@@ -179,8 +180,8 @@ export class Terrain {
         const x0 = -SECTOR.half + ci * CHUNK, z0 = -SECTOR.half + cj * CHUNK;
         const lod = new THREE.LOD();
         lod.name = `chunk_${ci}_${cj}`;
-        const hi = new THREE.Mesh(buildChunkGeometry(hf, x0, z0, 64), this.material);
-        const lo = new THREE.Mesh(buildChunkGeometry(hf, x0, z0, 16), this.material);
+        const hi = new THREE.Mesh(buildChunkGeometry(world, x0, z0, 64), this.material);
+        const lo = new THREE.Mesh(buildChunkGeometry(world, x0, z0, 16), this.material);
         for (const m of [hi, lo]) { m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); }
         lod.addLevel(hi, 0);
         lod.addLevel(lo, 260);

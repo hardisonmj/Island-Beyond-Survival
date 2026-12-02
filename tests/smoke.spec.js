@@ -21,6 +21,7 @@ test('game starts on the Wreck Coast with the island rendered', async ({ page },
   expect(s.triangles).toBeGreaterThan(10_000);
   expect(s.vegetation.palm0).toBeGreaterThan(50);
   expect(s.vegetation.jungle0).toBeGreaterThan(200);
+  expect(s.world.by).toBe('worker'); // terrain grids are baked off the main thread (MIC-99)
   await shot(page, info, 'camp');
   expect(errors).toEqual([]);
 });

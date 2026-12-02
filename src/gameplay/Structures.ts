@@ -3,7 +3,7 @@
 // pieces (floors, walls, platforms, treehouses) on top of the same save format.
 
 import * as THREE from 'three';
-import { Heightfield } from '../world/Heightfield';
+import { World } from '../world/World';
 import { Colliders } from '../world/Colliders';
 import { thatchTexture, woodTexture, palmFrondTexture } from '../world/Textures';
 import { rockGeometry } from '../world/VegetationGeometry';
@@ -116,7 +116,7 @@ export class Structures {
   ghostReason = '';
   private ghostPos = new THREE.Vector3();
 
-  constructor(private hf: Heightfield, private colliders: Colliders, private scene: THREE.Scene) {
+  constructor(private world: World, private colliders: Colliders, private scene: THREE.Scene) {
     this.group.name = 'structures';
   }
 
@@ -144,16 +144,16 @@ export class Structures {
     const dist = this.ghostType === 'leanto' ? 3.6 : 2.4;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const x = px + fx * dist, z = pz + fz * dist;
-    const y = this.hf.height(x, z);
+    const y = this.world.height(x, z);
     this.ghostPos.set(x, y, z);
     this.ghost.position.set(x, y, z);
     this.ghost.rotation.y = yaw + Math.PI + this.ghostRot; // opening faces the player
     const r = this.ghostType === 'leanto' ? 1.9 : 0.9;
     let valid = true, reason = '';
-    if (y < 0.35 || this.hf.creekDist(x, z) < 4) { valid = false; reason = 'Too wet here'; }
+    if (y < 0.35 || this.world.creekDist(x, z) < 4) { valid = false; reason = 'Too wet here'; }
     else {
       // flat enough: sample corners
-      const hs = [-1, 1].flatMap((a) => [-1, 1].map((b) => this.hf.height(x + a * r * 0.7, z + b * r * 0.7)));
+      const hs = [-1, 1].flatMap((a) => [-1, 1].map((b) => this.world.height(x + a * r * 0.7, z + b * r * 0.7)));
       if (Math.max(...hs) - Math.min(...hs) > (this.ghostType === 'leanto' ? 0.9 : 0.6)) { valid = false; reason = 'Ground too steep'; }
     }
     if (valid) {
@@ -177,7 +177,7 @@ export class Structures {
   }
 
   private spawn(rec: StructureSave): void {
-    const y = this.hf.height(rec.x, rec.z);
+    const y = this.world.height(rec.x, rec.z);
     let obj: THREE.Object3D;
     const b: Built = { ...rec, obj: null as unknown as THREE.Object3D };
     if (rec.type === 'leanto') {

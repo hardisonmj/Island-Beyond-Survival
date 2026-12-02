@@ -1,6 +1,7 @@
 # CHANGELOG.md
 
 ## Unreleased
+- Sector streaming groundwork (MIC-99 PR 1, no visible change): all ground queries go through one `World` object (replaces passing `Heightfield` around), and the terrain grid is baked in a Web Worker so the loading bar keeps moving. Falls back to the main thread if a worker can't start. Ground heights verified identical to the previous build at 11 sample points. Next: sector manager + Palm Crescent (PR 2).
 - Player character (MIC-98): the capsule placeholder is replaced by a rigged, weathered castaway (14,929 tris, Quaternius CC0 packs supplied by Michael) with real walk, jog, sprint, crouch, swim, jump and pick-up animation. Speed-matched foot cadence; the old procedural body is the fallback while the models load (≈1.7 MB total, loaded after the game starts). `?qa` state reports the active clip. Tests extended. Shared core: one line in `Game.ts` plays the pick-up gesture on `resource:collected` (needs Michael's approval).
 - Audio (MIC-100): footsteps change with the ground (sand, soil, rock, splashes in water); birds sing by day, more under the canopy; insects and crickets at night; Kahu Creek babbles when you're near it. All synthesised in the browser, no downloads. Tests added.
 - Art pass (MIC-102): Kahu Creek flows (streaks drift downstream, foam along the banks); waves wash up the beach and back with a moving foam line; original SVG item icons replace emoji. Art direction written down in docs/ART_DIRECTION.md.

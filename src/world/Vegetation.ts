@@ -14,7 +14,8 @@
 //  • Density (graphics setting) thins plants by a stable per-plant rank, and colliders follow it.
 
 import * as THREE from 'three';
-import { Heightfield, shoreZ } from './Heightfield';
+import { shoreZ } from './Heightfield';
+import { World } from './World';
 import { SECTOR, CLEARINGS, LANDMARKS } from './WorldData';
 import { Colliders } from './Colliders';
 import { mulberry32, smoothstep } from '../util/noise';
@@ -84,7 +85,7 @@ export class Vegetation {
   readonly palmSpots: { x: number; z: number }[] = [];
   readonly treeSpots: { x: number; z: number }[] = [];
 
-  constructor(private hf: Heightfield, private colliders: Colliders) {
+  constructor(private world: World, private colliders: Colliders) {
     this.group.name = 'vegetation';
     this.buildSpecs();
     this.place();
@@ -202,8 +203,8 @@ export class Vegetation {
         const roll = r();
         if (Math.abs(px) > SECTOR.half - 2 || Math.abs(pz) > SECTOR.half - 2) continue;
         if (this.cleared(px, pz)) continue;
-        const h = this.hf.height(px, pz);
-        const p = rule(px, pz, h, shoreZ(px) - pz, this.hf.normalSlope(px, pz), this.hf.creekDist(px, pz));
+        const h = this.world.height(px, pz);
+        const p = rule(px, pz, h, shoreZ(px) - pz, this.world.normalSlope(px, pz), this.world.creekDist(px, pz));
         if (roll > p) continue;
         const ci = Math.min(NCELL - 1, Math.floor((px + SECTOR.half) / CELL));
         const cj = Math.min(NCELL - 1, Math.floor((pz + SECTOR.half) / CELL));
@@ -233,7 +234,7 @@ export class Vegetation {
     // the Old Fig landmark is authored, not scattered
     const fig = LANDMARKS.find((l) => l.id === 'fig-giant')!;
     const ci = Math.floor((fig.x + SECTOR.half) / CELL), cj = Math.floor((fig.z + SECTOR.half) / CELL);
-    this.placements.get('giant')![cj * NCELL + ci].unshift({ x: fig.x, y: this.hf.height(fig.x, fig.z) - 0.2, z: fig.z, rot: 0.6, s: 1.25, rank: 0, cell: cj * NCELL + ci, idx: 0 });
+    this.placements.get('giant')![cj * NCELL + ci].unshift({ x: fig.x, y: this.world.height(fig.x, fig.z) - 0.2, z: fig.z, rot: 0.6, s: 1.25, rank: 0, cell: cj * NCELL + ci, idx: 0 });
 
     // stable thinning rank + near-query grid
     const r = mulberry32(31337);

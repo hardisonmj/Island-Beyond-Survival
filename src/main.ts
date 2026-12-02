@@ -2,6 +2,7 @@
 
 import './styles.css';
 import { Game } from './core/Game';
+import { World } from './world/World';
 import { UI } from './ui/UI';
 import { installQA } from './qa/QAHooks';
 
@@ -22,7 +23,9 @@ async function boot(): Promise<void> {
   const progress = (p: number, l: string) => { bar.style.width = `${Math.round(p * 100)}%`; label.textContent = l; };
   // let the loading screen paint before heavy work
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
-  const game = new Game(canvas, touch, progress);
+  progress(0.05, 'Shaping the island');
+  const world = await World.load(); // terrain grids are baked in a Web Worker, so this bar keeps moving
+  const game = new Game(canvas, touch, world, progress);
   const hud = new UI(game, ui);
   const tick = () => { requestAnimationFrame(tick); hud.update(); };
   game.loop();
