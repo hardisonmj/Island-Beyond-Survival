@@ -2,6 +2,9 @@
 
 Measured, not guessed. **Real-device numbers are still missing** — the rows below are from headless Chrome with a *software* GPU (SwiftShader), which is far slower than any phone, so frame times there are meaningless. Draw calls and triangles are real.
 
+## 2026-12-03 · MIC-99 PR 4 · save v2
+- No rendering change. Bundle: game code 204.9 kB raw / 69.9 kB gzip (+0.5 kB / +0.2 kB over PR 3); bake worker and three.js chunks unchanged.
+
 ## 2026-12-02 · MIC-99 PR 3 · Elder Grove + terrain LOD fix · phone viewport 390×844 · software GPU
 | Preset | camp / fig / grove / spring / palmbeach / crescent — triangles | Draw calls | Budget |
 |---|---|---|---|

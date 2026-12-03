@@ -38,7 +38,7 @@ Owner: Architect. Covers First Development Assignment items **A (technical archi
 | 15 | Underwater | Camera tint/fog, swimming | Basic; diving Phase 6 |
 | 16 | Audio | `audio/Ambience.ts` | Basic procedural |
 | 17 | UI | `ui/UI.ts`, `styles.css` | Implemented |
-| 18 | Save/load | `save/SaveSystem.ts` | Implemented (v1) |
+| 18 | Save/load | `save/SaveSystem.ts` | Implemented (v2: world coordinates, v1 converted on load) |
 | 19 | Asset management | `world/Textures.ts`, `world/VegetationGeometry.ts` (procedural); GLB loader Phase 2 | Partial |
 | 20 | Gameplay modes | `config/GameModes.ts` | Implemented |
 
@@ -49,7 +49,7 @@ Supporting: `core/EventBus.ts` (typed events), `input/Input.ts` (keyboard/mouse/
 - Data (items, recipes, modes, presets, world layout) lives in `config/` and `world/WorldData.ts`, never inside systems.
 - One heightfield feeds rendering, collision, placement and water depth — they cannot disagree. Consumers never touch it directly: they call `World.height / creekDist / normalSlope / inland / rockness`. The grid is baked in a Web Worker (`World.load()`), with a main-thread fallback where a worker cannot start (e.g. the single-file artifact build). `__qa.state().world` reports which one ran.
 - Shared sector code: `Heightfield.smoothPath / makeCreek / carveCreek / baseHeight` are used by every sector the creek crosses, so a border carves one channel. Each sector's authored shape is a `SectorShape` in `Sectors.ts`.
-- Saves are versioned. A format change bumps `SAVE_VERSION` and adds a migration.
+- Saves are versioned. A format change bumps `SAVE_VERSION` and adds a migration. v2 stores the player and structures in world coordinates (`toWorld` / `toLocal` in `SaveSystem.ts`; the game's own frame is Wreck Coast local until sectors are rebased). `migrate()` upgrades a v1 save in memory on load and the untouched v1 original is kept once in IndexedDB (`slot1-v1`).
 
 ## 3. Player controller & camera (item C)
 - `PlayerController` owns position, velocity, grounded/swimming/crouching, stamina, facing. It takes input plus the camera's yaw and a "face camera" flag; nothing else differs between views.

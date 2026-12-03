@@ -20,7 +20,7 @@ Phases are Linear milestones. ✅ done · 🟡 in progress · ⬜ not started.
 11. All automated tests green; UAT PASS; Michael's on-phone sign-off.
 
 ## Phase 2 — Handcrafted World 🟡
-Progress (MIC-99): PR 1 world facade (merged), PR 2 sector streaming + Palm Crescent (merged, UAT PASS), PR 3 Elder Grove (implemented, tested in CI, awaiting UAT), PR 4 save v2 (not started).
+Progress (MIC-99): PR 1 world facade (merged), PR 2 sector streaming + Palm Crescent (merged, UAT PASS), PR 3 Elder Grove (merged, UAT PASS), PR 4 save v2 (implemented, tested in CI, awaiting UAT).
 Sector streaming (load/unload 1024 m sectors via a worker), the rest of Tamarau Island per WORLD_DESIGN.md, Elder Grove, Twin Falls and waterfalls, river system, GLB asset pipeline (KTX2 textures, Meshopt), environmental audio, far-tree impostors.
 ## Phase 3 — Survival ⬜
 Temperature, wet clothing, injuries, illness, cooking, spoilage, water purification, rain collection, tools (hatchet, knife), larger crafting tree, mode tuning.

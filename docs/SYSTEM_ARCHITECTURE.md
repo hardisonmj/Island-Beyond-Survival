@@ -13,4 +13,4 @@ Frame order (`Game.step` → `Game.render`):
 
 Events (`EventBus`): `inventory:changed`, `toast`, `resource:collected`, `structure:built`, `player:rested`, `player:died`, `mode:changed`, `save:done`, `view:changed`.
 
-Save format v1 (`SaveData`): mode, clock, day, hour, player (pos, yaw, camera yaw/pitch, view, stamina), survival, inventory, gathered-resource respawn times by node id, structures, stats. Resource node ids are deterministic from the world seed, so the world itself is never saved.
+Save format v2 (`SaveData`; positions are world coordinates, v1 saves are converted on load and the original kept): mode, clock, day, hour, player (pos, yaw, camera yaw/pitch, view, stamina), survival, inventory, gathered-resource respawn times by node id, structures, stats. Resource node ids are deterministic from the world seed, so the world itself is never saved.
