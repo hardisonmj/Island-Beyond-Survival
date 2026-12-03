@@ -56,10 +56,14 @@ export const LANDMARKS: ReadonlyArray<Landmark> = [
 // facing out to sea toward the wreck: the first thing you see is how you got here
 export const SPAWN = { x: -34, z: 22, yaw: Math.atan2(-(92 + 34), -(248 - 22)) };
 
+/** Heart of Elder Grove (game coordinates): a glade kept free of undergrowth, ringed by the great trees. */
+const GROVE_HEART = { x: 60, z: -1064 };
+
 /** Clearings kept free of vegetation (crash camp, landmark sight-lines). */
 export const CLEARINGS: ReadonlyArray<{ x: number; z: number; r: number }> = [
   { x: -34, z: 22, r: 14 },
   { x: -40, z: -260, r: 16 },
+  { x: GROVE_HEART.x, z: GROVE_HEART.z, r: 20 },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -81,6 +85,7 @@ export interface SectorDef {
 export const SECTORS: ReadonlyArray<SectorDef> = [
   { id: 'wreck-coast', name: 'Wreck Coast', ox: 0, oz: 0, worldOrigin: { x: -1888, z: 1512 }, playBounds: SECTOR.playBounds },
   { id: 'palm-crescent', name: 'Palm Crescent', ox: 1024, oz: 0, worldOrigin: { x: -864, z: 1512 }, playBounds: { minX: -490, maxX: 490, minZ: -490, maxZ: 480 } },
+  { id: 'elder-grove', name: 'Elder Grove', ox: 0, oz: -1024, worldOrigin: { x: -1888, z: 488 }, playBounds: { minX: -490, maxX: 490, minZ: -490, maxZ: 480 } },
 ];
 
 /** A sector is requested when the player is within this many metres of its edge, and released beyond UNLOAD. */
@@ -98,4 +103,26 @@ export const PALM_TAPER = { x0: -512, x1: -250 };
 export const PALM_LANDMARKS: ReadonlyArray<Landmark> = [
   { id: 'palm-crescent-beach', name: 'Palm Crescent', x: 1024 + 50, z: 120, note: 'Long white beach with a fringe of coconut palms.' },
   { id: 'palm-rock-pools', name: 'The Rock Pools', x: 1024 - 330, z: 215, note: 'Black rock shelf with tidal pools where the plateau meets the beach.' },
+];
+
+// ---------------------------------------------------------------------------------------------
+// Elder Grove: the sector directly north of Wreck Coast (game offset 0, -1024). Kahu Creek rises here.
+
+/** Where Kahu Creek rises, in Elder Grove local metres, down to the point where Wreck Coast's own creek path begins. */
+export const ELDER_CREEK: ReadonlyArray<[number, number]> = [
+  [-95, -360], [-118, -250], [-138, -120], [-152, 20], [-158, 150], [-154, 290], [-150, 400], [-150, 484],
+];
+
+/** Hand-placed giant trees (game coordinates; `s` scales the giant-tree model, 1 ≈ 30-45 m, 1.6 ≈ 50-70 m). */
+export const ELDER_GIANTS: ReadonlyArray<{ x: number; z: number; s: number; rot: number }> = [
+  { x: GROVE_HEART.x, z: GROVE_HEART.z, s: 1.6, rot: 0.4 }, // the Grandfather Fig
+  ...Array.from({ length: 7 }, (_, k) => {
+    const a = 0.3 + (k * Math.PI * 2) / 7, r = 40 + (k % 3) * 7;
+    return { x: GROVE_HEART.x + Math.cos(a) * r, z: GROVE_HEART.z + Math.sin(a) * r, s: 1.2 + ((k * 37) % 5) * 0.06, rot: k * 1.3 };
+  }),
+];
+
+export const ELDER_LANDMARKS: ReadonlyArray<Landmark> = [
+  { id: 'elder-grove', name: 'The Grandfather Fig', x: GROVE_HEART.x, z: GROVE_HEART.z, note: 'The oldest tree on the island, ringed by seven giants. The future treehouse settlement site.' },
+  { id: 'kahu-spring', name: 'Kahu Spring', x: -95, z: -1024 - 360, note: 'Where Kahu Creek rises in a bowl of ferns and boulders.' },
 ];

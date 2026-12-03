@@ -2,6 +2,18 @@
 
 Measured, not guessed. **Real-device numbers are still missing** — the rows below are from headless Chrome with a *software* GPU (SwiftShader), which is far slower than any phone, so frame times there are meaningless. Draw calls and triangles are real.
 
+## 2026-12-02 · MIC-99 PR 3 · Elder Grove + terrain LOD fix · phone viewport 390×844 · software GPU
+| Preset | camp / fig / grove / spring / palmbeach / crescent — triangles | Draw calls | Budget |
+|---|---|---|---|
+| Low | 193k / 217k / 160k / 160k / 251k / 215k | 67 / 81 / 55 / 67 / 60 / 54 | ≤300k ✅ |
+| Medium | 279k / 342k / 276k / 273k / 337k / 297k | 100 / 125 / 89 / 90 / 91 / 67 | ≤600k, ≤150 draws ✅ |
+| High | 369k / 501k / 425k / 435k / 441k / 398k | 117 / 138 / 96 / 114 / 116 / 71 | — |
+- **Found and fixed:** terrain LOD objects sat at the world origin, so detail followed the distance to the origin, not the player (Palm Crescent and Elder Grove drew at low detail; near the origin every chunk drew at full detail). Chunks are now measured from their own centre, and chunks beyond 1.6× the view distance (fog ≈98% opaque) are skipped. Effect: camp Low 280k → 193k, Medium 347k → 279k; Old Fig view High 931k → 501k, Medium draws 166 → 125. Palm Crescent rose slightly (Low 241k → 251k at the beach) because it now has real near-player detail.
+- Before the fix the Old Fig view (Elder Grove streamed in beside it) was 166 draw calls at Medium; on PR 2 `main` it was 106 (Wreck Coast alone).
+- Streaming: longest single step 5–7 ms (Elder Grove vegetation now yields every 3 rows). Heap (desktop headless): 53 MB at start, 43 MB Palm only.
+- Bundle: game code 204.4 kB raw / 69.6 kB gzip (+3.3 kB / +1.2 kB over PR 2); bake worker 6.6 kB (+0.9 kB, holds the sector shapes); three.js chunk unchanged.
+- Frame times and phone memory are **not measured** (no real device yet).
+
 ## 2026-12-01 · MIC-99 PR 2 · sector streaming + Palm Crescent · phone viewport 390×844 · software GPU
 | Preset | camp / palmbeach / plateau / crescent — triangles | Draw calls | Budget |
 |---|---|---|---|

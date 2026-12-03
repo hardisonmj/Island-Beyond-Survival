@@ -7,7 +7,7 @@ import { shoreZ } from '../world/Heightfield';
 import { World } from '../world/World';
 import type { SectorDef } from '../world/WorldData';
 import { Terrain, surfaceAt } from '../world/Terrain';
-import { Ocean, buildCreekWater } from '../world/Ocean';
+import { Ocean, buildCreekWater, buildSectorCreek } from '../world/Ocean';
 import { Environment, DAY_LENGTH_MINUTES } from '../world/Environment';
 import { Vegetation } from '../world/Vegetation';
 import { Colliders } from '../world/Colliders';
@@ -116,12 +116,17 @@ export class Game {
     // the sector we start in grows now; the others as the player nears them (World.update), a few ms per frame
     const growResources = (d: SectorDef, palms: { x: number; z: number }[]) => this.resources.addSector(d, palms);
     for (const id of this.world.loadedIds()) this.vegetation.addSector(SECTORS.find((d) => d.id === id)!, true, growResources);
+    const sectorWater = new Map<string, THREE.Mesh>();
     this.world.onSectorLoaded((def) => {
       this.terrain.addSector(def);
       this.ocean.addSector(def);
       this.vegetation.addSector(def, false, growResources);
+      const creek = buildSectorCreek(this.world, def);
+      if (creek) { sectorWater.set(def.id, creek); this.scene.add(creek); }
     });
     this.world.onSectorUnloaded((def) => {
+      const creek = sectorWater.get(def.id);
+      if (creek) { this.scene.remove(creek); creek.geometry.dispose(); (creek.material as THREE.Material).dispose(); sectorWater.delete(def.id); }
       this.terrain.removeSector(def);
       this.vegetation.removeSector(def);
       this.resources.removeSector(def);
@@ -490,6 +495,7 @@ export class Game {
     this.cam.update(dt, this.player, Math.max(0, water));
     const viewDist = PRESETS[this.quality].viewDistance;
     this.vegetation.update(this.player.pos, this.camera.position, viewDist, this.time);
+    this.terrain.cull(this.camera.position, viewDist);
     this.structures.update(this.time, this.env.daylight);
     this.ocean.update(this.time, this.camera.position, this.env.lighting);
     if (this.cam.underwater.active) {

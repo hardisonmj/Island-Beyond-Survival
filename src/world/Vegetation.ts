@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { World } from './World';
-import { SECTOR, SECTORS, CLEARINGS, LANDMARKS, type SectorDef } from './WorldData';
+import { SECTOR, SECTORS, CLEARINGS, LANDMARKS, ELDER_GIANTS, type SectorDef } from './WorldData';
 import { SliceQueue, type Job } from '../util/SliceQueue';
 import { Colliders } from './Colliders';
 import { mulberry32, smoothstep } from '../util/noise';
@@ -221,7 +221,7 @@ export class Vegetation {
         const cell = cj * NCELL + ci;
         lists[cell].push({ x: px, y: h - sink, z: pz, rot: r() * Math.PI * 2, s: scale[0] + r() * (scale[1] - scale[0]), rank: 0, cell, idx: 0, sv });
       }
-      if (++row % 6 === 0) yield;
+      if (++row % 3 === 0) yield;
     }
     sv.placements.set(spec, lists);
   }
@@ -246,6 +246,18 @@ export class Vegetation {
         // black rock shelf: dense boulders around the tidal pools, a few everywhere else
         { spec: 'rock', spacing: 8, seed: 9 + k, scale: [0.5, 2.2], sink: 0.35,
           rule: (x, z, h, inland, slope) => h < -0.2 ? 0 : w.rockness(x, z) > 0.12 ? 0.75 : slope > 0.6 ? 0.4 : inland < 30 && inland > -40 ? 0.05 : 0.02 },
+      ];
+    }
+    if (def.id === 'elder-grove') {
+      // deep, damp forest under giant trees: no palms, thick ferns, boulders along the creek; the glade at the heart stays open
+      const forest: Rule = (_x, _z, h, _inland, slope, creek) => !dry(h) || slope > 0.85 || creek < 6 ? 0 : 0.75;
+      return [
+        { spec: 'jungle0', spacing: 11, seed: 3 + k, scale: [0.8, 1.3], rule: forest },
+        { spec: 'jungle1', spacing: 12, seed: 4 + k, scale: [0.85, 1.35], rule: forest },
+        { spec: 'giant', spacing: 80, seed: 5 + k, scale: [0.85, 1.25], rule: (x, z, h, _inland, slope, creek) => !dry(h) || slope > 0.5 || creek < 15 ? 0 : (x - 60) ** 2 + (z + 1064) ** 2 < 260 * 260 ? 0.55 : 0.4 },
+        { spec: 'bush', spacing: 6, seed: 6 + k, scale: [0.7, 1.4], rule: (_x, _z, h, _inland, slope, creek) => !dry(h) || slope > 0.9 || creek < 3 ? 0 : 0.5 },
+        { spec: 'fern', spacing: 4.5, seed: 7 + k, scale: [0.7, 1.5], sink: 0.05, rule: (_x, _z, h, _inland, slope, creek) => !dry(h) || slope > 1 || creek < 3 ? 0 : creek < 18 ? 0.9 : 0.6 },
+        { spec: 'rock', spacing: 13, seed: 9 + k, scale: [0.5, 2.2], sink: 0.35, rule: (_x, _z, _h, _inland, slope, creek) => creek < 9 ? 0.5 : slope > 0.6 ? 0.4 : 0.03 },
       ];
     }
     const jungle: Rule = (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.85 || creek < 7 ? 0 : smoothstep(80, 150, inland) * 0.8;
@@ -277,11 +289,23 @@ export class Vegetation {
     const { def } = sv;
     for (const rule of this.rulesFor(def, sv.index)) { yield* this.scatter(sv, rule); if (!this.sectors.has(def.id)) return; }
 
+    // a sector need not grow every kind of plant (Elder Grove has no palms): the rest get empty cells
+    for (const id of this.specs.keys()) if (!sv.placements.has(id)) sv.placements.set(id, Array.from({ length: NCELL * NCELL }, () => []));
+
     // the Old Fig landmark is authored, not scattered
     if (def.id === 'wreck-coast') {
       const fig = LANDMARKS.find((l) => l.id === 'fig-giant')!;
       const ci = Math.floor((fig.x + SECTOR.half) / CELL), cj = Math.floor((fig.z + SECTOR.half) / CELL);
       sv.placements.get('giant')![cj * NCELL + ci].unshift({ x: fig.x, y: this.world.height(fig.x, fig.z) - 0.2, z: fig.z, rot: 0.6, s: 1.25, rank: 0, cell: cj * NCELL + ci, idx: 0, sv });
+    }
+
+    // the great trees round the Grandfather Fig are authored, not scattered
+    if (def.id === 'elder-grove') {
+      const giants = sv.placements.get('giant')!;
+      for (const g of ELDER_GIANTS) {
+        const ci = Math.min(NCELL - 1, Math.floor((g.x - def.ox + SECTOR.half) / CELL)), cj = Math.min(NCELL - 1, Math.floor((g.z - def.oz + SECTOR.half) / CELL));
+        giants[cj * NCELL + ci].unshift({ x: g.x, y: this.world.height(g.x, g.z) - 0.2, z: g.z, rot: g.rot, s: g.s, rank: 0, cell: cj * NCELL + ci, idx: 0, sv });
+      }
     }
 
     // stable thinning rank + near-query grid

@@ -3,9 +3,9 @@
 // Kahu Creek gets its own flowing ribbon (CreekWater).
 
 import * as THREE from 'three';
-import { CREEK_PATH } from './Heightfield';
+import { CREEK_PATH, smoothPath } from './Heightfield';
 import { World } from './World';
-import { SECTOR, SECTORS, type SectorDef } from './WorldData';
+import { SECTOR, SECTORS, ELDER_CREEK, type SectorDef } from './WorldData';
 import { SliceQueue, type Job } from '../util/SliceQueue';
 
 export interface OceanLighting {
@@ -255,20 +255,32 @@ function oceanGeometry(size: number, segments: number): THREE.BufferGeometry {
 
 /** Kahu Creek water ribbon following the authored channel. */
 export function buildCreekWater(world: World): THREE.Mesh {
-  const pts = CREEK_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  return creekRibbon(world, CREEK_PATH, { samples: 260, width0: 3.2, width1: 5.4, flowRepeat: 60 });
+}
+
+/** Kahu Creek's upper reach inside Elder Grove, built when that sector loads (null for sectors without a creek of their own). */
+export function buildSectorCreek(world: World, def: SectorDef): THREE.Mesh | null {
+  if (def.id !== 'elder-grove') return null;
+  const path = smoothPath(ELDER_CREEK).map(([x, z]) => [x + def.ox, z + def.oz] as [number, number]);
+  // it ends where Wreck Coast's ribbon begins (3.2 m half-width, flow pattern 60 repeats over 640 m)
+  return creekRibbon(world, path, { samples: 200, width0: 2.4, width1: 3.2, flowRepeat: 50 });
+}
+
+function creekRibbon(world: World, path: ReadonlyArray<[number, number]>, o: { samples: number; width0: number; width1: number; flowRepeat: number }): THREE.Mesh {
+  const pts = path.map(([x, z]) => new THREE.Vector3(x, 0, z));
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  const samples = 260;
+  const samples = o.samples;
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let i = 0; i <= samples; i++) {
     const t = i / samples;
     const p = curve.getPointAt(t);
     const tan = curve.getTangentAt(t);
     const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
-    const width = 3.2 + 2.2 * t;
+    const width = o.width0 + (o.width1 - o.width0) * t;
     const level = world.creekWaterLevel(p.x, p.z);
     for (const s of [-1, 1]) {
       pos.push(p.x + side.x * width * s, level, p.z + side.z * width * s);
-      uv.push(s < 0 ? 0 : 1, t * 60);
+      uv.push(s < 0 ? 0 : 1, t * o.flowRepeat);
     }
     if (i < samples) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }

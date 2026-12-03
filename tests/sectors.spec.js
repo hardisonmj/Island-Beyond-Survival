@@ -1,5 +1,5 @@
-// Sector streaming (MIC-99): Palm Crescent loads as the player nears Wreck Coast's east edge, shares its border
-// sample for sample, builds a few milliseconds per frame, and is released when the player leaves.
+// Sector streaming (MIC-99): Palm Crescent (east) and Elder Grove (north) load as the player nears Wreck Coast's edge,
+// share their border sample for sample, build a few milliseconds per frame, and are released when the player leaves.
 import { test } from '@playwright/test';
 import { openGame, qa, state, expect } from './game.js';
 
@@ -67,4 +67,42 @@ test('player crosses into Palm Crescent on foot; it has its own palms, resources
   expect(near.id, 'Palm Crescent node ids are their own block').toBeGreaterThanOrEqual(1_000_000);
   expect(s.pos.y, 'standing on the beach, just above sea level').toBeGreaterThan(0.3);
   expect(s.pos.y).toBeLessThan(6);
+});
+
+test('walking north from Wreck Coast reaches Elder Grove: same ground at the border, Kahu Creek continues, giant trees', async ({ page }) => {
+  await openGame(page);
+  await qa(page, 'teleport', -60, -495, 0); // facing north, 17 m short of the border
+  await qa(page, 'settle');
+  await built(page, 2);
+  expect((await sectors(page)).loaded).toEqual(['wreck-coast', 'elder-grove']);
+
+  // Shared edge: heights match sample for sample, and Kahu Creek's valley carries on across it
+  for (let x = -480; x <= 480; x += 40) {
+    const a = await qa(page, 'height', x, -511.99), b = await qa(page, 'height', x, -512.01);
+    expect(Math.abs(a - b), `seam at x=${x}`).toBeLessThan(0.15);
+  }
+  const valley = await qa(page, 'height', -153, -700), bank = await qa(page, 'height', -60, -700);
+  expect(bank - valley, 'creek valley continues north of the border').toBeGreaterThan(8);
+
+  const y0 = (await state(page)).pos.y;
+  await qa(page, 'stick', 0, 1, 8); // walk north over the border
+  const crossed = await state(page);
+  expect(crossed.pos.z, 'walked past the sector border').toBeLessThan(-516);
+  expect(Math.abs(crossed.pos.y - (await qa(page, 'height', crossed.pos.x, crossed.pos.z))), 'standing on the ground').toBeLessThan(0.6);
+  expect(Math.abs(crossed.pos.y - y0), 'no drop or jump at the border').toBeLessThan(12);
+
+  // Elder Grove on its own (Wreck Coast is released from here): giant trees, forest, gatherables, its own resource ids
+  await qa(page, 'scene', 'spring');
+  await page.waitForFunction(() => __qa.sectors().loaded.length === 1);
+  await qa(page, 'settle');
+  await built(page, 1);
+  const s = await state(page);
+  expect((await sectors(page)).loaded).toEqual(['elder-grove']);
+  expect(s.vegetation.giant, 'giant trees (8 authored round the Grandfather Fig)').toBeGreaterThan(30);
+  expect(s.vegetation.palm0 + s.vegetation.palm1, 'no palms this far inland').toBe(0);
+  expect(s.vegetation.jungle0 + s.vegetation.jungle1, 'forest').toBeGreaterThan(300);
+  for (const kind of ['stick', 'stone', 'fiber']) expect(s.resources[kind], `${kind} nodes`).toBeGreaterThan(5);
+  const near = await qa(page, 'nearestResource');
+  expect(near, 'something to gather at Kahu Spring').not.toBeNull();
+  expect(near.id, 'Elder Grove node ids are their own block').toBeGreaterThanOrEqual(2_000_000);
 });

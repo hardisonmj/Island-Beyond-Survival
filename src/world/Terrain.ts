@@ -215,10 +215,14 @@ export class Terrain {
         lod.name = `chunk_${def.id}_${ci}_${cj}`;
         const hi = new THREE.Mesh(hiG.geo!, this.material);
         const lo = new THREE.Mesh(loG.geo!, this.material);
-        for (const m of [hi, lo]) { m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); }
+        // The geometry is in game coordinates, but THREE.LOD measures its distance to its own position: put that at the
+        // chunk centre (and shift the meshes back by the same amount) so detail follows the player, not the world origin.
+        const cx = x0 + CHUNK / 2, cz = z0 + CHUNK / 2;
+        for (const m of [hi, lo]) { m.receiveShadow = true; m.matrixAutoUpdate = false; m.position.set(-cx, 0, -cz); m.updateMatrix(); }
         lod.addLevel(hi, 0);
         lod.addLevel(lo, this.detailDistance);
         lod.matrixAutoUpdate = false;
+        lod.position.set(cx, 0, cz);
         lod.updateMatrix();
         rec.lods.push(lod);
         this.chunks.push(lod);
@@ -250,6 +254,19 @@ export class Terrain {
   setDetailDistance(d: number): void {
     this.detailDistance = d;
     for (const lod of this.chunks) lod.levels[1].distance = d;
+  }
+
+  /**
+   * Skip chunks the fog has already swallowed: FogExp2 is ~98% opaque at 1.6x the view distance, so nothing visible is lost
+   * (the far-island mesh underneath carries the horizon). Keeps draw calls flat when several sectors are loaded.
+   */
+  cull(cam: THREE.Vector3, viewDistance: number): void {
+    const r = viewDistance * 1.6 + CHUNK * 0.71;
+    const r2 = r * r;
+    for (const lod of this.chunks) {
+      const dx = lod.position.x - cam.x, dz = lod.position.z - cam.z;
+      lod.visible = dx * dx + dz * dz < r2;
+    }
   }
 
   builtSectors(): string[] { return [...this.sectors].filter(([, r]) => r.done).map(([id]) => id); }

@@ -24,7 +24,7 @@ Owner: Architect. Covers First Development Assignment items **A (technical archi
 | 1 | Rendering | `core/Game.ts` (renderer, loop, adaptive resolution) | Implemented |
 | 2 | World management | `world/WorldData.ts` (authored data), `core/Game.ts` | Implemented (one sector) |
 | 3 | Terrain | `world/World.ts` (single entry point for ground queries), `world/Heightfield.ts`, `world/BakeWorker.ts`, `world/Terrain.ts` | Implemented (per-sector heightfields) |
-| 4 | World streaming | Terrain chunks + LOD, vegetation cells + near pool | Implemented — `World.update` loads/releases sectors; `util/SliceQueue.ts` spreads building over frames (≈4 ms each); Terrain, Vegetation, ResourceNodes and Ocean add/remove per sector (MIC-99 PR 2); Elder Grove next |
+| 4 | World streaming | Terrain chunks + LOD, vegetation cells + near pool | Implemented — `World.update` loads/releases sectors; `util/SliceQueue.ts` spreads building over frames (≈4 ms each); Terrain, Vegetation, ResourceNodes and Ocean add/remove per sector (MIC-99 PR 2); Palm Crescent and Elder Grove (3 sectors); terrain chunks pick their LOD from their own centre and are skipped beyond 1.6× view distance |
 | 5 | Player controller | `player/PlayerController.ts` | Implemented |
 | 6 | Camera & perspective | `camera/CameraRig.ts` | Implemented |
 | 7 | Physics | `world/Colliders.ts` + heightfield | Basic (Rapier in Phase 4) |
@@ -48,6 +48,7 @@ Supporting: `core/EventBus.ts` (typed events), `input/Input.ts` (keyboard/mouse/
 - Systems never import `core/Game.ts`. Game constructs them and passes what they need. Cross-system notifications go through `EventBus`.
 - Data (items, recipes, modes, presets, world layout) lives in `config/` and `world/WorldData.ts`, never inside systems.
 - One heightfield feeds rendering, collision, placement and water depth — they cannot disagree. Consumers never touch it directly: they call `World.height / creekDist / normalSlope / inland / rockness`. The grid is baked in a Web Worker (`World.load()`), with a main-thread fallback where a worker cannot start (e.g. the single-file artifact build). `__qa.state().world` reports which one ran.
+- Shared sector code: `Heightfield.smoothPath / makeCreek / carveCreek / baseHeight` are used by every sector the creek crosses, so a border carves one channel. Each sector's authored shape is a `SectorShape` in `Sectors.ts`.
 - Saves are versioned. A format change bumps `SAVE_VERSION` and adds a migration.
 
 ## 3. Player controller & camera (item C)
