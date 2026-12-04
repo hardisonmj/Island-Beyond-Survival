@@ -12,6 +12,7 @@
 | 10 | Palm Crescent rock pools are weak: a ledge with a few basins and boulders, no clearly readable pools | Medium | World | Needs an art pass. Placeholder-level, not finished |
 | 11 | Sector content builds in over a few frames when you approach (terrain, trees, resources); far-island silhouette changes when a sector loads | Low | Architect | Starts 450 m out so it is mostly hidden by haze; fade-in later |
 | 12 | Streaming and Palm Crescent **not verified on a real phone**; first-load stutter and memory on phones unknown (desktop headless heap 57 MB Wreck only, 73 MB Palm only) | Medium | UAT / Performance | MIC-99 PR 2 UAT |
+| 16 | Save v2 and the v1 conversion are tested in a browser with injected data, not with a real player's old save on a real phone | Low | UAT | Michael: Continue from your existing save on the preview |
 | 13 | Elder Grove giants are one tree model: figs and kapoks are not yet distinct species, and the Grandfather Fig is the same model scaled up | Medium | World | Incomplete, needs an art pass |
 | 14 | Draw calls rise when two forested sectors are in view (Old Fig view: 125 at Medium vs 106 before Elder Grove) | Low | Performance | Within the 150 budget; per-cell plant meshes are the lever (merge or cull farther cells) |
 | 15 | Elder Grove not verified on a real phone; the creek's spring is a round pit at the source | Medium | UAT / World | MIC-99 PR 3 UAT |

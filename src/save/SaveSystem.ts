@@ -6,8 +6,29 @@ import type { SurvivalSave } from '../gameplay/Survival';
 import type { StructureSave } from '../gameplay/Structures';
 import type { ModeId } from '../config/GameModes';
 import type { View } from '../camera/CameraRig';
+import { SECTOR } from '../world/WorldData';
 
-export const SAVE_VERSION = 1;
+// v1: positions in Wreck Coast coordinates (the game's local frame).
+// v2: positions in world coordinates, so a save means the same place however many sectors exist.
+export const SAVE_VERSION = 2;
+const V1_BACKUP = 'slot1-v1';
+const ORIGIN = SECTOR.worldOrigin; // where the game's (0, 0), the middle of Wreck Coast, sits in the world
+
+/** Game coordinates (Wreck Coast local) to world coordinates, and back. */
+export const toWorld = (x: number, z: number): { x: number; z: number } => ({ x: x + ORIGIN.x, z: z + ORIGIN.z });
+export const toLocal = (x: number, z: number): { x: number; z: number } => ({ x: x - ORIGIN.x, z: z - ORIGIN.z });
+
+/** Bring any known save up to the current version (a no-op for v2). Never mutates its input. */
+export function migrate(d: SaveData): SaveData {
+  if (d.version >= 2) return d;
+  const p = toWorld(d.player.x, d.player.z);
+  return {
+    ...d,
+    version: 2,
+    player: { ...d.player, x: p.x, z: p.z },
+    structures: (d.structures || []).map((st) => ({ ...st, ...toWorld(st.x, st.z) })),
+  };
+}
 const DB = 'island-beyond-survival';
 const STORE = 'saves';
 const LS_KEY = 'ibs_save_slot1';
@@ -70,7 +91,7 @@ async function idbDelete(key: string): Promise<void> {
 
 function valid(d: unknown): d is SaveData {
   const s = d as SaveData;
-  return !!s && typeof s === 'object' && s.version === SAVE_VERSION && !!s.player && isFinite(s.player.x) && isFinite(s.player.z);
+  return !!s && typeof s === 'object' && (s.version === 1 || s.version === SAVE_VERSION) && !!s.player && isFinite(s.player.x) && isFinite(s.player.z);
 }
 
 export class SaveSystem {
@@ -100,11 +121,16 @@ export class SaveSystem {
     const good = candidates.filter(valid) as SaveData[];
     if (!good.length) return null;
     good.sort((a, b) => b.savedAt - a.savedAt);
-    return good[0];
+    const best = good[0];
+    // an old save is converted in memory (the next save writes v2) and the original is kept once, untouched
+    if (best.version < SAVE_VERSION) {
+      try { if (!(await idbGet(V1_BACKUP))) await idbPut(V1_BACKUP, best); } catch { /* ignore */ }
+    }
+    return migrate(best);
   }
 
   async clear(): Promise<void> {
-    try { await idbDelete('slot1'); await idbDelete('slot1-backup'); } catch { /* ignore */ }
+    try { await idbDelete('slot1'); await idbDelete('slot1-backup'); await idbDelete(V1_BACKUP); } catch { /* ignore */ }
     try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
   }
 }

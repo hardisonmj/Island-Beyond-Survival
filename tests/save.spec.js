@@ -16,6 +16,10 @@ test('save and reload restores position, items, buildings, mode and time', async
   await waitGame(page, 0.3);
   const before = await state(page);
   await qa(page, 'save');
+  // saves hold world coordinates (v2): the game's local (0, 0) is world (-1888, 1512)
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ibs_save_slot1')));
+  expect(stored.version).toBe(2);
+  expect(Math.abs(stored.player.x - (before.pos.x - 1888)) + Math.abs(stored.player.z - (before.pos.z + 1512))).toBeLessThan(1);
 
   // reload the page and press Continue like a player
   await page.goto('/index.html?qa');
@@ -31,4 +35,41 @@ test('save and reload restores position, items, buildings, mode and time', async
   expect(after.mode).toBe('family');
   expect(Math.abs(after.hour - before.hour)).toBeLessThan(0.3);
   expect(after.view).toBe('first');
+});
+
+test('a v1 save from before world coordinates loads in the right place, and the original is kept', async ({ page }) => {
+  // a v1 save made inside Palm Crescent: positions are in the old Wreck Coast frame
+  const v1 = {
+    version: 1, savedAt: Date.now(), mode: 'realistic', clock: 120, day: 2, hour: 10,
+    player: { x: 1100, y: 6, z: 100, yaw: 0, camYaw: 0, camPitch: -0.12, view: 'third', stamina: 80 },
+    survival: { health: 90, hunger: 60, thirst: 55, energy: 70 },
+    inventory: { stick: 4 }, resources: {},
+    structures: [{ id: 1, type: 'campfire', x: 1090, z: 100, rot: 0 }],
+    stats: { collected: 3, crafted: 1, built: 1 },
+  };
+  await page.goto('/index.html?qa');
+  await page.evaluate((save) => localStorage.setItem('ibs_save_slot1', JSON.stringify(save)), v1);
+  await page.reload();
+  await expect(page.getByText('Continue')).toBeVisible({ timeout: 90_000 });
+  await page.getByText('Continue').click();
+  await page.waitForFunction(() => __qa.state().running);
+  await waitGame(page, 0.5);
+  const s = await state(page);
+  expect(Math.hypot(s.pos.x - 1100, s.pos.z - 100), 'same place').toBeLessThan(1);
+  expect(s.inventory.stick).toBe(4);
+  expect(s.structures.length).toBe(1);
+  expect(Math.hypot(s.structures[0].x - 1090, s.structures[0].z - 100), 'campfire still where it was').toBeLessThan(0.5);
+  expect(await qa(page, 'sectors').then((r) => r.loaded), 'Palm Crescent streamed in around the saved spot').toContain('palm-crescent');
+
+  // the next save is v2, and the v1 original is still there
+  await qa(page, 'save');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ibs_save_slot1')));
+  expect(stored.version).toBe(2);
+  expect(Math.abs(stored.player.x - (1100 - 1888))).toBeLessThan(2);
+  const kept = await page.evaluate(() => new Promise((resolve) => {
+    const open = indexedDB.open('island-beyond-survival', 1);
+    open.onsuccess = () => { const r = open.result.transaction('saves').objectStore('saves').get('slot1-v1'); r.onsuccess = () => resolve(r.result || null); };
+  }));
+  expect(kept?.version, 'v1 original kept').toBe(1);
+  expect(kept.player.x).toBe(1100);
 });

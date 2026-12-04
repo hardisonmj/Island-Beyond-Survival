@@ -82,7 +82,7 @@ Local coordinates (origin at sector centre, world (−1888, 1512)). Sector spans
 **Resource distribution** (seeded, deterministic): driftwood sticks on the beach and jungle floor; stones on the beach and in the creek; palm fronds and coconuts under palms; vine fiber on the jungle floor; a starter pile at the crash camp.
 
 ## 3b. Sectors and Palm Crescent — built in MIC-99 PR 2
-Sectors are 1024 m squares on a 2 m grid, defined in `SECTORS` (WorldData.ts). Game coordinates stay Wreck-Coast-local until save v2 (PR 4); a sector's offset is added to its local coordinates.
+Sectors are 1024 m squares on a 2 m grid, defined in `SECTORS` (WorldData.ts). The game's own coordinates stay Wreck-Coast-local (game (0, 0) = world (−1888, 1512)); saves (v2) store world coordinates and convert at the edge. A sector's offset is added to its local coordinates.
 
 | Sector | Offset (ox, oz) | World centre | Status |
 |---|---|---|---|

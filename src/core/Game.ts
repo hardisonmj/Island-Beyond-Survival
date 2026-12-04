@@ -25,7 +25,7 @@ import { craft as doCraft } from '../gameplay/Crafting';
 import { MODES, type ModeConfig, type ModeId } from '../config/GameModes';
 import { ITEMS, type ItemId } from '../config/Items';
 import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../config/GraphicsSettings';
-import { SaveSystem, SAVE_VERSION, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
+import { SaveSystem, SAVE_VERSION, migrate, toWorld, toLocal, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
 import { Ambience, type Surface } from '../audio/Ambience';
 
 export interface Interaction {
@@ -349,6 +349,7 @@ export class Game {
   // ---------- save / load ----------
 
   snapshot(): SaveData {
+    const at = toWorld(this.player.pos.x, this.player.pos.z); // saves hold world coordinates (v2)
     return {
       version: SAVE_VERSION,
       savedAt: Date.now(),
@@ -356,11 +357,11 @@ export class Game {
       clock: this.clock,
       day: this.env.day,
       hour: this.env.hour,
-      player: { x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z, yaw: this.player.yaw, camYaw: this.cam.yaw, camPitch: this.cam.pitch, view: this.cam.view, stamina: this.player.stamina },
+      player: { x: at.x, y: this.player.pos.y, z: at.z, yaw: this.player.yaw, camYaw: this.cam.yaw, camPitch: this.cam.pitch, view: this.cam.view, stamina: this.player.stamina },
       survival: this.survival.toJSON(),
       inventory: this.inventory.toJSON(),
       resources: this.resources.toJSON(),
-      structures: this.structures.toJSON(),
+      structures: this.structures.toJSON().map((st) => ({ ...st, ...toWorld(st.x, st.z) })),
       stats: { ...this.stats },
     };
   }
@@ -372,20 +373,22 @@ export class Game {
     return where !== 'none';
   }
 
-  async applySave(d: SaveData): Promise<void> {
+  async applySave(save: SaveData): Promise<void> {
+    const d = migrate(save);
+    const at = toLocal(d.player.x, d.player.z); // back to the game's own frame
     this.mode = MODES[d.mode] || MODES.realistic;
     this.clock = d.clock || 0;
     this.env.day = d.day || 1;
     this.stats = Object.assign({ collected: 0, crafted: 0, built: 0 }, d.stats);
     this.inventory.load(d.inventory);
     this.resources.load(d.resources);
-    this.structures.load(d.structures);
+    this.structures.load(d.structures?.map((st) => ({ ...st, ...toLocal(st.x, st.z) })));
     this.survival.load(d.survival);
     // bring in the sectors around the saved position before standing there (the title screen covers the work)
-    await this.world.settle(d.player.x, d.player.z);
+    await this.world.settle(at.x, at.z);
     this.streamQueue.drain();
     const b = this.world.playBounds();
-    const x = Math.min(b.maxX, Math.max(b.minX, d.player.x)), z = Math.min(b.maxZ, Math.max(b.minZ, d.player.z));
+    const x = Math.min(b.maxX, Math.max(b.minX, at.x)), z = Math.min(b.maxZ, Math.max(b.minZ, at.z));
     this.player.spawn(x, z, d.player.yaw || 0);
     this.player.stamina = d.player.stamina ?? 100;
     this.cam.yaw = d.player.camYaw ?? this.player.yaw;
