@@ -25,6 +25,6 @@ Where (a `WORLD_DESIGN.md` place and coordinates), when (time of day, weather), 
 - The island in `WORLD_DESIGN.md` is authoritative. Never invent geography; ask the World role for a change.
 - The player keeps control: discovery over cutscenes. Phone first, so short text and readable framing.
 - Original story. Swiss Family Robinson sets the feel; do not copy its text or characters.
-- Mark every scene Proposed, Approved (by Michael) or Built. Never describe a Proposed scene as part of the game.
-- Story sets the game's vision and tone: every story PR waits for Michael, and the stand-in does not merge it. Offer two or three options for big turns.
+- Mark every scene Proposed, Approved or Built. Never describe a Proposed scene as part of the game.
+- Michael approves the direction. Scenes within it count as Approved and merge like other work; a change of direction or a big turn waits for him, with two or three options.
 - Footprint: text and small SVGs only; nothing here ships in the build.
