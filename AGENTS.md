@@ -29,7 +29,7 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 | Performance | Performance | Frame rate, draw calls, memory, loading, graphics presets | performance.md |
 | Creative Director | Creative | Art direction, player experience | creative-director.md |
 | Owner stand-in | Director | Daily review, direction, non-major merges | owner-proxy.md |
-| Agent reviewer | Director | Weekly 0-100 scorecard for the CEO agent (owner stand-in) | agent-reviewer.md |
+| Agent reviewer | Director | 0-100 scorecards: team weekly (to the CEO agent), CEO monthly (to Michael) | agent-reviewer.md |
 | **Codex** (ChatGPT coding agent) | Codex | Second developer, same rules, `codex/…` branches | — |
 
 ## Workflow
