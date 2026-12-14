@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" font-family="Helvetica,Arial,sans-serif">
+<title>Thirteen Souls (Proposed)</title>
+<rect width="640" height="150" fill="#f4bd7e"/>
+<circle cx="140" cy="96" r="42" fill="#ffe3a3"/>
+<rect y="134" width="640" height="128" fill="#2f7f91"/>
+<path d="M0 214 Q150 194 270 262 H0 Z" fill="#e2cc9c"/>
+<g fill="#3a281c" stroke="#3a281c"><path d="M330 168 L372 156 H540 L570 134 L590 140 L566 204 H366 Z"/><path d="M430 156 V30 M500 156 V56" stroke-width="7" fill="none"/></g>
+<path d="M436 36 L494 130 H436 Z M506 62 L548 134 H506 Z" fill="#eee3c6"/>
+<path d="M340 208 q30 -14 60 0 t60 0 t60 0 t60 0" fill="none" stroke="#fff" stroke-width="5"/>
+<g stroke="#c9a15a" stroke-width="3" fill="none"><path d="M338 172 Q220 190 58 214 M372 196 Q260 232 210 216"/></g>
+<g transform="translate(40 252) scale(1)" stroke="#1d140e" stroke-width="6" stroke-linecap="round" fill="#1d140e"><circle cy="-42" r="7" stroke="none"/><path d="M0 -34 V-14 L-9 0 M0 -14 L9 0 M0 -30 L18 -38" fill="none"/></g><g transform="translate(78 240) scale(1)" stroke="#1d140e" stroke-width="6" stroke-linecap="round" fill="#1d140e"><circle cy="-42" r="7" stroke="none"/><path d="M0 -34 V-14 L-9 0 M0 -14 L9 0 M0 -30 L18 -38" fill="none"/></g><g transform="translate(116 254) scale(1)" stroke="#1d140e" stroke-width="6" stroke-linecap="round" fill="#1d140e"><circle cy="-42" r="7" stroke="none"/><path d="M0 -34 V-14 L-9 0 M0 -14 L9 0 M0 -30 L18 -38" fill="none"/></g><g transform="translate(154 238) scale(1)" stroke="#1d140e" stroke-width="6" stroke-linecap="round" fill="#1d140e"><circle cy="-42" r="7" stroke="none"/><path d="M0 -34 V-14 L-9 0 M0 -14 L9 0 M0 -30 L18 -38" fill="none"/></g><g transform="translate(192 250) scale(1)" stroke="#1d140e" stroke-width="6" stroke-linecap="round" fill="#1d140e"><circle cy="-42" r="7" stroke="none"/><path d="M0 -34 V-14 L-9 0 M0 -14 L9 0 M0 -30 L18 -38" fill="none"/></g><g transform="translate(228 240) scale(1)" stroke="#1d140e" stroke-width="6" stroke-linecap="round" fill="#1d140e"><circle cy="-42" r="7" stroke="none"/><path d="M0 -34 V-14 L-9 0 M0 -14 L9 0 M0 -30 L18 -38" fill="none"/></g>
+<rect y="262" width="640" height="98" fill="#120d0a" fill-opacity=".88"/>
+<text x="320" y="297" font-size="32" font-weight="bold" fill="#f2b44a" text-anchor="middle">Thirteen Souls</text>
+<text x="320" y="325" font-size="22" fill="#fff" text-anchor="middle">You are not the only one</text>
+<text x="320" y="350" font-size="22" fill="#fff" text-anchor="middle">who made it ashore.</text>
+</svg>
