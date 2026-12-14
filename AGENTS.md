@@ -29,11 +29,12 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 | Performance | Performance | Frame rate, draw calls, memory, loading, graphics presets | performance.md |
 | Creative Director | Creative | Art direction, player experience | creative-director.md |
 | Owner stand-in | Director | Daily review, direction, non-major merges | owner-proxy.md |
+| Agent reviewer | Director | 0-100 scorecards: team weekly (to the CEO agent), CEO monthly (to Michael) | agent-reviewer.md |
 | **Codex** (ChatGPT coding agent) | Codex | Second developer, same rules, `codex/…` branches | — |
 
 ## Workflow
 - One Linear ticket → one branch → one PR. Branches `claude/…` or `codex/…`. **Never push to `main`.** Michael or his stand-in merges; the holds in `owner-proxy.md` are Michael's alone.
-- One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/World.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and Michael's approval.
+- One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/World.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and approval from Michael or his stand-in.
 - Michael approves the story direction (Thirteen Souls, 2026-12-13). Scenes that stay within it count as Approved; changing the direction or adding a big turn needs him.
 - **We code to the story.** `docs/STORYBOARD.md` sets where the game goes: feature tickets serve an Approved scene, and the Director orders the roadmap to match. Bugs, performance and stability work never waits for a scene.
 - Ask Michael first before: changing the stack or adding dependencies, removing a major feature, irreversible architecture changes, paid services, changing the vision/tone or a locked decision, adding ads.
@@ -43,7 +44,7 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 ### Change control
 - **MINOR** — inside one system, no interface change: proceed.
 - **MODERATE** — touches several systems: inspect, plan, write the plan on the ticket, then build.
-- **MAJOR** — core architecture, island design, gameplay direction, platform, locked decisions: recommend, get Michael's approval, then build.
+- **MAJOR** — core architecture, island design, gameplay direction, platform, locked decisions: recommend, get Michael's approval, then build. Save and core code changes may be approved by his stand-in (see `owner-proxy.md`).
 
 ## Definition of done (QA + UAT)
 A change is ready to merge only when:
