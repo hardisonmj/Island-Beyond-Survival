@@ -1,6 +1,6 @@
 # ISLAND: Beyond Survival — notes for anyone working in this repo (Claude, Codex, humans)
 
-Mobile-first browser survival game on one enormous handcrafted tropical island. **Three.js + TypeScript + Vite.** `npm run build` → `dist/` (Netlify site **the-island-beyon-survival**, https://the-island-beyon-survival.netlify.app; PR previews at `deploy-preview-NN--the-island-beyon-survival.netlify.app`). Work is tracked in Linear (project **"ISLAND: Beyond Survival"**, team MIC). **Michael owns the game and approves every merge.**
+Mobile-first browser survival game on one enormous handcrafted tropical island. **Three.js + TypeScript + Vite.** `npm run build` → `dist/` (Netlify site **the-island-beyon-survival**, https://the-island-beyon-survival.netlify.app; PR previews at `deploy-preview-NN--the-island-beyon-survival.netlify.app`). Work is tracked in Linear (project **"ISLAND: Beyond Survival"**, team MIC). **Michael owns the game.** His stand-in (`.claude/agents/owner-proxy.md`) reviews and merges everything short of MAJOR; Michael approves the rest.
 
 Read first: `docs/PROJECT_OVERVIEW.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/WORLD_DESIGN.md`.
 
@@ -27,10 +27,11 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 | UAT Specialist | UAT | Independent sign-off on every PR (phone-sized browser + real iPhone). Never builds what it tests | uat-specialist.md |
 | Performance | Performance | Frame rate, draw calls, memory, loading, graphics presets | performance.md |
 | Creative Director | Creative | Art direction, player experience | creative-director.md |
+| Owner stand-in | Director | Daily review, direction, non-major merges | owner-proxy.md |
 | **Codex** (ChatGPT coding agent) | Codex | Second developer, same rules, `codex/…` branches | — |
 
 ## Workflow
-- One Linear ticket → one branch → one PR. Branches `claude/…` or `codex/…`. **Never push to `main`.** Michael merges.
+- One Linear ticket → one branch → one PR. Branches `claude/…` or `codex/…`. **Never push to `main`.** Michael or his stand-in merges; the holds in `owner-proxy.md` are Michael's alone.
 - One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/World.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and Michael's approval.
 - Ask Michael first before: changing the stack or adding dependencies, removing a major feature, irreversible architecture changes, paid services, changing the vision/tone or a locked decision, adding ads.
 - Anything needed from Michael is a Linear ticket assigned to him titled **"Michael: …"** with clear steps. Never leave a request only in chat.
@@ -42,12 +43,12 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 - **MAJOR** — core architecture, island design, gameplay direction, platform, locked decisions: recommend, get Michael's approval, then build.
 
 ## Definition of done (QA + UAT)
-A change is ready for Michael to merge only when:
+A change is ready to merge only when:
 1. **Tests:** the **QA / Game tests** GitHub check is green. New behaviour comes with a test in `tests/`.
 2. **Real phone:** the PR preview loads on a real iPhone via BrowserStack, with screenshots of the changed scenes.
 3. **UAT sign-off:** the UAT Specialist tested the acceptance criteria independently and posted **UAT: PASS** on the Linear ticket and the PR.
 4. **Docs:** affected docs in `docs/` updated (world changes → WORLD_DESIGN.md; assets → ASSET_INVENTORY.md; perf → PERFORMANCE_REPORT.md; bugs → KNOWN_ISSUES.md; CHANGELOG.md).
-5. **Michael** gets the confirmation and merges. After merge, the **Live site smoke test** on `main` is green.
+5. **Merge:** by Michael or his stand-in (see `owner-proxy.md`). After merge, the **Live site smoke test** on `main` is green.
 6. **Footprint:** the PR description has a `Footprint:` line (see below), even if it says nothing was found.
 
 Status words mean exactly this: Implemented · Integrated · Tested · Verified (on a real phone) · Incomplete · Blocked. Never call a placeholder finished, never claim mobile works without a real-device check.
