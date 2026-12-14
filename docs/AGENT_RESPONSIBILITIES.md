@@ -16,6 +16,7 @@ Same studio team as Dino World. Definitions: `.claude/agents/*.md`. Rules: `AGEN
 | UAT Specialist (UAT) | Sign-off comments only — never code | Michael |
 | Performance (Performance) | `docs/PERFORMANCE_REPORT.md`, presets tuning, profiling | Architect |
 | Creative Director (Creative) | Art direction notes, visual reviews | World, Character |
+| Owner stand-in (Director) | Daily review, direction, merges short of MAJOR | Michael |
 | Codex (Codex) | Tickets assigned by the Director, `codex/…` branches | Claude reviewers |
 
-Coordination: before parallel work the Director lists files per role and the interfaces between them; shared-core files have one owner at a time; integrations are reviewed by the Director and Architect; the UAT Specialist signs off; Michael merges.
+Coordination: before parallel work the Director lists files per role and the interfaces between them; shared-core files have one owner at a time; integrations are reviewed by the Director and Architect; the UAT Specialist signs off; Michael or his stand-in merges (`.claude/agents/owner-proxy.md`).
