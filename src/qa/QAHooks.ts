@@ -3,10 +3,11 @@ import * as THREE from 'three';
 // tests and the UAT Specialist drive the real game through window.__qa.
 // Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
 // Palm Crescent scenes: plateau, rockpools, palmbeach, crescent; Elder Grove scenes: grove, spring (they stream in as you arrive)
-//              &at=x,z[,yaw[,pitch]] (exact spot) &stats (performance overlay)
+//              &at=x,z[,yaw[,pitch]] (exact spot) &stats (performance overlay) &survivor (MIC-133 test figure)
 
 import type { Game } from '../core/Game';
 import type { UI } from '../ui/UI';
+import type { TestSurvivor } from './TestSurvivor';
 import type { ItemId } from '../config/Items';
 import type { ModeId } from '../config/GameModes';
 import { LANDMARKS, PALM_LANDMARKS, ELDER_LANDMARKS, SECTORS } from '../world/WorldData';
@@ -34,6 +35,7 @@ export function installQA(game: Game, ui: UI): void {
   const params = new URLSearchParams(location.search);
   if (!params.has('qa')) return;
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let survivor: TestSurvivor | null = null;
   const api = {
     state: () => ({
       time: game.time,
@@ -66,6 +68,7 @@ export function installQA(game: Game, ui: UI): void {
       device: game.device,
       character: game.player.model.debug(),
       world: game.world.bake,
+      survivor: survivor?.debug() ?? null,
     }),
     start: (mode: ModeId = 'realistic') => { document.querySelector('.screen.title')?.remove(); game.newGame(mode); ui.enterGame(); },
     teleport: (x: number, z: number, yaw?: number) => { game.player.spawn(x, z, yaw ?? game.player.yaw); if (yaw !== undefined) game.cam.yaw = yaw; game.world.update(x, z); },
@@ -168,4 +171,6 @@ export function installQA(game: Game, ui: UI): void {
     if (hour) api.hour(Number(hour));
     if (view === 'first' || view === 'third') api.view(view);
   }
+  // loaded on demand, so players never download it
+  if (params.has('survivor')) void import('./TestSurvivor').then((m) => m.addTestSurvivor(game)).then((s) => { survivor = s; });
 }
