@@ -3,6 +3,8 @@
 ## Pitch
 Shipwrecked on Tamarau Island, you learn to survive, explore every valley, reef and cave, and turn a desperate beach camp into a Swiss-Family-Robinson treehouse settlement. Hundreds of hours of exploring, building and discovering — on a phone.
 
+Thirteen sailed on the Meridian. You find the others, raise a village that stands up to the island's storms, and refloat the ship. `STORYBOARD.md` is the authoritative story.
+
 ## Pillars
 1. **The island feels real** — handcrafted geography, believable light, water and plants.
 2. **Survival means decisions** — food, water, rest, shelter and risk trade off against each other.

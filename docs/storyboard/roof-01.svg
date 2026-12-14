@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" font-family="Helvetica,Arial,sans-serif">
+<title>1.4 A Roof Before Dark</title>
+<rect width="640" height="170" fill="#f0b879"/>
+<rect y="150" width="640" height="56" fill="#3b8696"/>
+<path d="M0 198 Q320 184 640 204 V300 H0 Z" fill="#d8c295"/>
+<path d="M86 250 Q92 160 116 80" fill="none" stroke="#6b4a2e" stroke-width="10"/>
+<g fill="none" stroke="#2f6b3c" stroke-width="9" stroke-linecap="round"><path d="M116 80 q-40 -20 -60 20 M116 80 q-20 -40 -48 -28 M116 80 q6 -40 34 -38 M116 80 q40 -22 62 16"/></g>
+<g fill="#63d17a" fill-opacity=".35" stroke="#1d7a39" stroke-width="5" stroke-dasharray="12 7" stroke-linejoin="round"><path d="M300 176 L452 160 L500 248 L346 268 Z"/><path d="M300 176 L298 248 M452 160 L450 232" fill="none"/></g>
+<g transform="translate(206 294) scale(1.5)" fill="#3a2a20" stroke="#3a2a20" stroke-linecap="round"><circle cy="-72" r="11" stroke="none"/><path d="M-13 -58 L13 -58 L9 -28 L-9 -28 Z"/><path d="M-6 -28 L-10 0 M6 -28 L10 0 M-13 -55 L-20 -30 M13 -55 L20 -30" stroke-width="7" fill="none"/></g>
+<rect x="410" y="18" width="212" height="36" rx="18" fill="#000" opacity=".68"/><text x="516.0" y="44" font-size="23" fill="#f2b44a" text-anchor="middle">Place shelter</text>
+<rect y="300" width="640" height="60" fill="#2b2118"/>
+<text x="320" y="340" font-size="28" fill="#fff" text-anchor="middle">1.4 A roof before dark</text>
+</svg>
