@@ -2,6 +2,14 @@
 
 Phases are Linear milestones. ✅ done · 🟡 in progress · ⬜ not started.
 
+## Story order (from STORYBOARD.md, approved 2026-12-13)
+1. ⬜ Chapter 1 and the one-survivor phone test, ahead of further Phase 2 sectors.
+2. ⬜ Characters and village: talking, following, routines, per-person saves (gated on the phone test).
+3. ⬜ Before chapter 3: a first construction slice (pieces record condition from the start), rain, wind, damage and repair.
+4. ⬜ Chapters 4-6: creek flood, spoilage, rain collection, wreck interior, swimming work, the Great Storm.
+
+Phases below remain the feature breakdown; the story sets their order.
+
 ## Phase 1 — Foundation + First Playable 🟡
 ✅ Architecture, rendering, dual perspective, touch + desktop controls, Wreck Coast terrain, ocean, creek, lighting, day/night, gathering, inventory, crafting, lean-to, campfire, survival stats, modes, save/load, automated tests.
 ⬜ Repo + Netlify + CI live · ⬜ real-phone verification (BrowserStack + Michael) · ⬜ LOW preset triangle cut · ⬜ first art pass on character.

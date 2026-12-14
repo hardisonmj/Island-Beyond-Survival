@@ -34,7 +34,7 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 ## Workflow
 - One Linear ticket → one branch → one PR. Branches `claude/…` or `codex/…`. **Never push to `main`.** Michael or his stand-in merges; the holds in `owner-proxy.md` are Michael's alone.
 - One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/World.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and Michael's approval.
-- Story and storyboard changes set vision and tone: only Michael approves them.
+- Michael approves the story direction (Thirteen Souls, 2026-12-13). Scenes that stay within it count as Approved; changing the direction or adding a big turn needs him.
 - **We code to the story.** `docs/STORYBOARD.md` sets where the game goes: feature tickets serve an Approved scene, and the Director orders the roadmap to match. Bugs, performance and stability work never waits for a scene.
 - Ask Michael first before: changing the stack or adding dependencies, removing a major feature, irreversible architecture changes, paid services, changing the vision/tone or a locked decision, adding ads.
 - Anything needed from Michael is a Linear ticket assigned to him titled **"Michael: …"** with clear steps. Never leave a request only in chat.

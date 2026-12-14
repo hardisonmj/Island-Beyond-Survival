@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" font-family="Helvetica,Arial,sans-serif">
+<title>1.3 Sweet Water</title>
+<rect width="640" height="200" fill="#bfe0ea"/>
+<path d="M360 150 L486 54 L510 66 L534 56 L640 140 V160 Z" fill="#8aa6a4"/>
+<path d="M0 116 Q90 70 190 120 Q270 90 330 150 Q420 96 520 128 Q590 100 640 118 V210 H0 Z" fill="#2f6b3c"/>
+<path d="M0 182 H640 V300 H0 Z" fill="#d9c99c"/>
+<path d="M312 182 C340 206 268 222 290 248 C304 268 190 280 150 300 H500 C476 270 368 262 366 244 C366 220 356 204 328 182 Z" fill="#3f9fae"/>
+<path d="M318 204 q14 12 -6 24 M306 252 q20 14 -14 30 M362 270 q30 10 36 22" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+<g fill="none" stroke="#3f8a4a" stroke-width="6" stroke-linecap="round"><path d="M66 260 q-28 -32 -50 -20 M66 260 q-6 -48 -26 -52 M66 260 q16 -46 40 -46 M66 260 q34 -26 56 -10"/></g>
+<g transform="translate(214 268) scale(1.05)" fill="#3a2a20" stroke="#3a2a20" stroke-linecap="round"><circle cy="-72" r="11" stroke="none"/><path d="M-13 -58 L13 -58 L9 -28 L-9 -28 Z"/><path d="M-6 -28 L-10 0 M6 -28 L10 0 M-13 -55 L-20 -30 M13 -55 L20 -30" stroke-width="7" fill="none"/></g>
+<rect x="462" y="240" width="150" height="36" rx="18" fill="#000" opacity=".68"/><text x="537.0" y="266" font-size="23" fill="#f2b44a" text-anchor="middle">Drink</text>
+<rect y="300" width="640" height="60" fill="#2b2118"/>
+<text x="320" y="340" font-size="28" fill="#fff" text-anchor="middle">1.3 Fresh water at Kahu Creek</text>
+</svg>

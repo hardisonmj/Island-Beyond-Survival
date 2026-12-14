@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" font-family="Helvetica,Arial,sans-serif">
+<title>1.5 One Fire</title>
+<rect width="640" height="180" fill="#101a33"/>
+<g fill="#fff"><circle cx="10" cy="8" r="2.5"/><circle cx="107" cy="49" r="1.5"/><circle cx="204" cy="90" r="1.5"/><circle cx="301" cy="131" r="2.5"/><circle cx="398" cy="32" r="1.5"/><circle cx="495" cy="73" r="1.5"/><circle cx="592" cy="114" r="2.5"/><circle cx="69" cy="15" r="1.5"/><circle cx="166" cy="56" r="1.5"/><circle cx="263" cy="97" r="2.5"/><circle cx="360" cy="138" r="1.5"/><circle cx="457" cy="39" r="1.5"/><circle cx="554" cy="80" r="2.5"/><circle cx="31" cy="121" r="1.5"/><circle cx="128" cy="22" r="1.5"/><circle cx="225" cy="63" r="2.5"/><circle cx="322" cy="104" r="1.5"/><circle cx="419" cy="145" r="1.5"/><circle cx="516" cy="46" r="2.5"/><circle cx="613" cy="87" r="1.5"/><circle cx="90" cy="128" r="1.5"/><circle cx="187" cy="29" r="2.5"/><circle cx="284" cy="70" r="1.5"/><circle cx="381" cy="111" r="1.5"/><circle cx="478" cy="12" r="2.5"/><circle cx="575" cy="53" r="1.5"/><circle cx="52" cy="94" r="1.5"/><circle cx="149" cy="135" r="2.5"/><circle cx="246" cy="36" r="1.5"/><circle cx="343" cy="77" r="1.5"/></g>
+<circle cx="96" cy="56" r="24" fill="#e8ecf5"/>
+<rect y="160" width="640" height="56" fill="#1c3552"/>
+<g transform="translate(470 164) rotate(-13) scale(0.55)" fill="#05080e" stroke="#05080e"><path d="M-70 -8 L-40 -14 L44 -14 L58 -24 L66 -20 L56 14 L-46 14 Z"/><path d="M-4 -14 L-4 -112 M-40 -74 L30 -96" stroke-width="5" fill="none"/></g>
+<path d="M0 208 Q320 194 640 212 V300 H0 Z" fill="#39322c"/>
+<ellipse cx="318" cy="262" rx="150" ry="36" fill="#f2a23a" opacity=".3"/>
+<path d="M452 186 V268 M586 196 V280" stroke="#8a6238" stroke-width="7"/>
+<path d="M440 190 L590 198 L628 282 L494 270 Z" fill="#4f6b32" stroke="#2b2118" stroke-width="3"/>
+<path d="M318 202 Q352 238 336 262 H300 Q284 238 318 202 Z" fill="#f28c28"/>
+<path d="M318 228 Q334 246 326 262 H310 Q302 246 318 228 Z" fill="#ffd866"/>
+<g fill="#7d766d"><circle cx="290" cy="266" r="9"/><circle cx="308" cy="272" r="9"/><circle cx="330" cy="272" r="9"/><circle cx="348" cy="264" r="9"/></g>
+<g fill="#0c0a09"><circle cx="212" cy="212" r="13"/><path d="M198 226 H224 L232 264 L268 270 L266 282 H198 Z"/></g>
+<rect y="300" width="640" height="60" fill="#2b2118"/>
+<text x="320" y="340" font-size="28" fill="#fff" text-anchor="middle">1.5 One fire on a dark island</text>
+</svg>

@@ -29,3 +29,4 @@
 - Gathering, inventory, crafting (cordage, lean-to, campfire), building with preview, survival stats, Realistic/Family modes switchable mid-game.
 - Save/load (IndexedDB + localStorage + backup), autosave, title/pause/settings/help UI, graphics presets with device recommendation and adaptive resolution.
 - Process: added the storyboard agent (`.claude/agents/storyboard.md`) for story and scene panels.
+- Story direction Approved by Michael (2026-12-13): **Thirteen Souls**. `docs/STORYBOARD.md` is now the authoritative story, with six chapters, the thirteen, escalating storms in the later chapters (repairable damage, no eruption), chapter 1 scenes with panels in `docs/storyboard/`, and ordered tickets. Docs only; nothing is built yet.
