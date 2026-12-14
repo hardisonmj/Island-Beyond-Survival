@@ -28,3 +28,4 @@
 - Touch controls (floating stick, look drag, pinch zoom, action buttons) and keyboard/mouse.
 - Gathering, inventory, crafting (cordage, lean-to, campfire), building with preview, survival stats, Realistic/Family modes switchable mid-game.
 - Save/load (IndexedDB + localStorage + backup), autosave, title/pause/settings/help UI, graphics presets with device recommendation and adaptive resolution.
+- Process: added the storyboard agent (`.claude/agents/storyboard.md`) for story and scene panels.

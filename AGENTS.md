@@ -18,6 +18,7 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 | Executive Studio Director | Director | Planning, assignment, integration review, Brief, Michael tickets | studio-director.md |
 | Game Architect & Tech Lead | Architect | Code structure, standards, interfaces, reviews | game-architect.md |
 | 3D World & Environment | World | Terrain, biomes, vegetation, water, sky, props, caves, interiors | world-environment.md |
+| Storyboard | Creative | Story, chapters, journal text, scene panels | storyboard.md |
 | Character & Animation | Character | Player and animal models, rigs, animation | character-animation.md |
 | Gameplay & Interaction | Gameplay | Controller, camera, interactions, inventory, crafting, building, survival, saves | gameplay-interaction.md |
 | Wildlife AI & Ecosystem | AI-NPC | Animal behaviour, habitats, routines, distance-based simulation | wildlife-ai.md |
@@ -33,6 +34,8 @@ Roles are Claude sub-agents in `.claude/agents/`, one Linear label each. One acc
 ## Workflow
 - One Linear ticket → one branch → one PR. Branches `claude/…` or `codex/…`. **Never push to `main`.** Michael or his stand-in merges; the holds in `owner-proxy.md` are Michael's alone.
 - One agent per ticket. Agents review each other's PRs. No shared-core change (`src/core/`, `src/world/Heightfield.ts`, `src/world/World.ts`, `src/world/WorldData.ts`, `src/save/`) without a written impact note and Michael's approval.
+- Story and storyboard changes set vision and tone: only Michael approves them.
+- **We code to the story.** `docs/STORYBOARD.md` sets where the game goes: feature tickets serve an Approved scene, and the Director orders the roadmap to match. Bugs, performance and stability work never waits for a scene.
 - Ask Michael first before: changing the stack or adding dependencies, removing a major feature, irreversible architecture changes, paid services, changing the vision/tone or a locked decision, adding ads.
 - Anything needed from Michael is a Linear ticket assigned to him titled **"Michael: …"** with clear steps. Never leave a request only in chat.
 - The Director updates the **ISLAND Brief** (Linear doc) at the end of every session.
