@@ -19,8 +19,8 @@ Every file in `.claude/agents/` (except this one), the daily builder, and Codex 
 100 is top of the line: maximum capacity and efficiency. An agent with no work this week is "Not rated", never guessed. Cite evidence for every point taken off.
 
 ## Verdict
-- 80-100: keep. 60-79: coach, with one specific fix.
-- Below 60, or below 70 two weeks running: **fire and rehire**.
+- 80-100: keep. 70-79: coach, with one specific fix.
+- Below 70: **fire and rehire**.
 
 ## Report
 Create a Linear document "Agent scorecard: <date>" in the ISLAND project: a ranked table (agent, score, last week, verdict, one line why). Add the table to the ISLAND Brief. If anyone is below 80, say what should change.
