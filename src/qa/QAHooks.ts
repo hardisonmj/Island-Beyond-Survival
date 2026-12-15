@@ -50,6 +50,7 @@ export function installQA(game: Game, ui: UI): void {
       swimming: game.player.swimming,
       stamina: game.player.stamina,
       survival: game.survival.toJSON(),
+      journal: game.journal.toJSON(),
       inventory: game.inventory.toJSON(),
       structures: game.structures.toJSON(),
       interaction: game.interaction ? { label: game.interaction.label, kind: game.interaction.kind, secondary: game.interaction.secondary ? { label: game.interaction.secondary.label, kind: game.interaction.secondary.kind } : null } : null,
@@ -120,6 +121,8 @@ export function installQA(game: Game, ui: UI): void {
     stats: (on = true) => { game.settings.showStats = on; },
     quality: (q: 'low' | 'medium' | 'high' | 'ultra') => game.applyQuality(q, false),
     survival: (s: Partial<{ health: number; hunger: number; thirst: number; energy: number }>) => Object.assign(game.survival, s),
+    /** Writes a journal entry and/or ticks a Roll number (stand-in for the C1-06 triggers). */
+    journal: (entry?: string, found?: number) => { if (entry) game.journal.add(entry); if (found) game.journal.find(found); },
     closePopups: () => ui.closeModal(),
     /** Soundscape state: layer levels and how many birds, crickets and footsteps (by surface) have played. */
     audio: () => game.audio.stats(),

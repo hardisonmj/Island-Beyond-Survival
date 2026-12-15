@@ -4,6 +4,7 @@
 
 import type { SurvivalSave } from '../gameplay/Survival';
 import type { StructureSave } from '../gameplay/Structures';
+import type { JournalSave } from '../gameplay/Journal';
 import type { ModeId } from '../config/GameModes';
 import type { View } from '../camera/CameraRig';
 import { SECTOR } from '../world/WorldData';
@@ -46,6 +47,8 @@ export interface SaveData {
   resources: Record<string, number>;
   structures: StructureSave[];
   stats: { collected: number; crafted: number; built: number };
+  /** Added after v2 shipped, so optional: a save without it loads with an empty journal and Roll (no version bump). */
+  journal?: JournalSave;
 }
 
 function openDB(): Promise<IDBDatabase> {
