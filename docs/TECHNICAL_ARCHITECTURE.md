@@ -38,7 +38,7 @@ Owner: Architect. Covers First Development Assignment items **A (technical archi
 | 15 | Underwater | Camera tint/fog, swimming | Basic; diving Phase 6 |
 | 16 | Audio | `audio/Ambience.ts` | Basic procedural |
 | 17 | UI | `ui/UI.ts`, `styles.css` | Implemented |
-| 18 | Save/load | `save/SaveSystem.ts` | Implemented (v2: world coordinates, v1 converted on load) |
+| 18 | Save/load | `save/SaveSystem.ts` | Implemented (v2: world coordinates, v1 converted on load; optional `journal` field from MIC-146) |
 | 19 | Asset management | `world/Textures.ts`, `world/VegetationGeometry.ts` (procedural); GLB loader Phase 2 | Partial |
 | 20 | Gameplay modes | `config/GameModes.ts` | Implemented |
 

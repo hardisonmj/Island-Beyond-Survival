@@ -25,6 +25,7 @@ import { craft as doCraft } from '../gameplay/Crafting';
 import { MODES, type ModeConfig, type ModeId } from '../config/GameModes';
 import { ITEMS, type ItemId } from '../config/Items';
 import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../config/GraphicsSettings';
+import { Journal } from '../gameplay/Journal';
 import { SaveSystem, SAVE_VERSION, migrate, toWorld, toLocal, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
 import { Ambience, type Surface } from '../audio/Ambience';
 
@@ -56,6 +57,7 @@ export class Game {
   readonly input: Input;
   readonly inventory: Inventory;
   readonly survival = new Survival();
+  readonly journal = new Journal();
   readonly saves = new SaveSystem();
   readonly audio = new Ambience();
   readonly device: DeviceProfile;
@@ -172,6 +174,7 @@ export class Game {
     this.resources.load(undefined);
     this.structures.load([]);
     this.survival.load({ health: 100, hunger: 85, thirst: 80, energy: 90 });
+    this.journal.load(undefined);
     this.player.spawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
     this.player.stamina = 100;
     this.cam.yaw = SPAWN.yaw;
@@ -383,6 +386,7 @@ export class Game {
       resources: this.resources.toJSON(),
       structures: this.structures.toJSON().map((st) => ({ ...st, ...toWorld(st.x, st.z) })),
       stats: { ...this.stats },
+      journal: this.journal.toJSON(),
     };
   }
 
@@ -405,6 +409,7 @@ export class Game {
     this.resources.load(d.resources);
     this.structures.load(d.structures?.map((st) => ({ ...st, ...toLocal(st.x, st.z) })));
     this.survival.load(d.survival);
+    this.journal.load(d.journal);
     // bring in the sectors around the saved position before standing there (the title screen covers the work)
     await this.world.settle(at.x, at.z);
     this.streamQueue.drain();
