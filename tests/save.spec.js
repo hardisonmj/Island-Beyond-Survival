@@ -12,6 +12,9 @@ test('save and reload restores position, items, buildings, mode and time', async
   await qa(page, 'mode', 'family');
   await qa(page, 'hour', 17);
   await qa(page, 'view', 'first');
+  await qa(page, 'journal', 'ashore', 2);
+  await qa(page, 'journal', 'water', 2); // a repeat adds nothing
+  await qa(page, 'journal', undefined, 5);
   await qa(page, 'teleport', -60, 0, 1);
   await waitGame(page, 0.3);
   const before = await state(page);
@@ -35,6 +38,7 @@ test('save and reload restores position, items, buildings, mode and time', async
   expect(after.mode).toBe('family');
   expect(Math.abs(after.hour - before.hour)).toBeLessThan(0.3);
   expect(after.view).toBe('first');
+  expect(after.journal, 'journal and Roll survive Continue').toEqual({ entries: ['ashore', 'water'], found: [2, 5] });
 });
 
 test('a v1 save from before world coordinates loads in the right place, and the original is kept', async ({ page }) => {
@@ -57,6 +61,7 @@ test('a v1 save from before world coordinates loads in the right place, and the 
   const s = await state(page);
   expect(Math.hypot(s.pos.x - 1100, s.pos.z - 100), 'same place').toBeLessThan(1);
   expect(s.inventory.stick).toBe(4);
+  expect(s.journal, 'an older save has no journal: both start empty').toEqual({ entries: [], found: [] });
   expect(s.structures.length).toBe(1);
   expect(Math.hypot(s.structures[0].x - 1090, s.structures[0].z - 100), 'campfire still where it was').toBeLessThan(0.5);
   expect(await qa(page, 'sectors').then((r) => r.loaded), 'Palm Crescent streamed in around the saved spot').toContain('palm-crescent');
