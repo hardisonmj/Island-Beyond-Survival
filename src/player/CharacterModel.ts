@@ -20,6 +20,35 @@ const ONCE = new Set(['Jump_Start', 'Jump_Land', 'Interact', 'Fixing_Kneeling'])
 
 export type OneShot = 'pickup' | 'interact';
 
+/** The rigged body and its clips. `holder` stands `model` 1.75 m tall on the ground, facing the game's forward. */
+export interface Castaway { model: THREE.Object3D; clips: THREE.AnimationClip[]; holder: THREE.Group }
+
+let castaway: Promise<Castaway> | null = null;
+/** Parsed once: the player wears `model` itself; the ?qa test survivor clones `holder` (shared geometry and textures). */
+export function loadCastaway(): Promise<Castaway> {
+  return (castaway ??= (async () => {
+    const loader = new GLTFLoader();
+    const [body, clips] = await Promise.all([loader.loadAsync(bodyUrl), loader.loadAsync(clipsUrl)]);
+    const model = body.scene;
+    model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      // the pack's hair texture is neutral grey so each game can pick a colour: dark brown for the castaway (hair and eyebrows)
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (mat.name === 'MI_Hair_1') mat.color.set(0x4a3626);
+      m.frustumCulled = false; // the skeleton moves the mesh far from its bind-pose bounds; it is always near the camera anyway
+    });
+    const box = new THREE.Box3().setFromObject(model);
+    const holder = new THREE.Group(); // the pack faces +Z, the game's forward is -Z
+    holder.rotation.y = Math.PI;
+    holder.scale.setScalar(HEIGHT / Math.max(0.01, box.max.y - box.min.y));
+    holder.position.y = -box.min.y * holder.scale.y;
+    holder.add(model);
+    return { model, clips: clips.animations, holder };
+  })());
+}
+
 export class CharacterModel {
   readonly root = new THREE.Group();
   private fallback = new ProceduralCharacter();
@@ -40,26 +69,9 @@ export class CharacterModel {
 
   private async load(): Promise<void> {
     try {
-      const loader = new GLTFLoader();
-      const [body, clips] = await Promise.all([loader.loadAsync(bodyUrl), loader.loadAsync(clipsUrl)]);
-      const model = body.scene;
-      model.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.castShadow = true;
-        // the pack's hair texture is neutral grey so each game can pick a colour: dark brown for the castaway (hair and eyebrows)
-        const mat = m.material as THREE.MeshStandardMaterial;
-        if (mat.name === 'MI_Hair_1') mat.color.set(0x4a3626);
-        m.frustumCulled = false; // the skeleton moves the mesh far from its bind-pose bounds; it is always near the camera anyway
-      });
-      const box = new THREE.Box3().setFromObject(model);
-      const holder = new THREE.Group(); // the pack faces +Z, the game's forward is -Z
-      holder.rotation.y = Math.PI;
-      holder.scale.setScalar(HEIGHT / Math.max(0.01, box.max.y - box.min.y));
-      holder.position.y = -box.min.y * holder.scale.y;
-      holder.add(model);
+      const { model, clips, holder } = await loadCastaway();
       this.mixer = new THREE.AnimationMixer(model);
-      for (const clip of clips.animations) {
+      for (const clip of clips) {
         const a = this.mixer.clipAction(clip);
         if (ONCE.has(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
         this.actions.set(clip.name, a);
