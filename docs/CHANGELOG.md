@@ -1,6 +1,7 @@
 # CHANGELOG.md
 
 ## Unreleased
+- Sleep fade (MIC-135, C1-07): sleeping at night now fades the screen out and back in over two seconds, and dawn arrives while it is dark, so you never see the jump. Touches stay live throughout. Resting by day is unchanged.
 - Journal and Roll saved (MIC-146, C1-03): saves now keep journal entries and the survivors found on the Roll (`src/gameplay/Journal.ts`, optional `journal` field on the save, no version bump). A save without it (v1 or v2 from before) loads with both empty; New Game clears them. No visible change yet; the panel (C1-04) and entry triggers (C1-06) follow. Tests: the round-trip test checks they survive Continue and the v1 test checks an old save starts empty. Shared code touched: `src/save/`, `src/core/Game.ts` (approved in MIC-140). Not yet checked on a real phone (nothing visible to check).
 - Test survivor figure (MIC-133, C1-01): `?qa&survivor` stands one animated non-player figure 4 m ahead of you, wearing the player's rig, clips and textures with its triangle list thinned in the browser to about 7,600. Players never see or download it. It is the subject of the phone test (C1-02).
 - Process: added the owner stand-in agent (`.claude/agents/owner-proxy.md`), which reviews, directs and merges changes short of MAJOR once a day.
