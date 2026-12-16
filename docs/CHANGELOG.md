@@ -1,6 +1,7 @@
 # CHANGELOG.md
 
 ## Unreleased
+- Sleep fade (MIC-135, C1-07): sleeping at night now fades the screen out and back in over two seconds, and dawn arrives while it is dark, so you never see the jump. Touches stay live throughout. Resting by day is unchanged.
 - Test survivor figure (MIC-133, C1-01): `?qa&survivor` stands one animated non-player figure 4 m ahead of you, wearing the player's rig, clips and textures with its triangle list thinned in the browser to about 7,600. Players never see or download it. It is the subject of the phone test (C1-02).
 - Process: added the owner stand-in agent (`.claude/agents/owner-proxy.md`), which reviews, directs and merges changes short of MAJOR once a day.
 - Save format v2 (MIC-99 PR 4): saves now hold world coordinates for the player and structures, so a save means the same place however many sectors the island has. Old (v1) saves are converted automatically when you press Continue, and the original v1 save is kept untouched as a one-time backup. Resource and inventory data are unchanged. Tests: the round-trip test checks the stored world coordinates; a new test loads a v1 save made inside Palm Crescent and checks position, buildings and the kept original.

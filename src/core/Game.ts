@@ -165,6 +165,7 @@ export class Game {
 
   newGame(mode: ModeId, start = true): void {
     this.mode = MODES[mode];
+    this.sleepT = -1;
     this.clock = 0;
     this.stats = { collected: 0, crafted: 0, built: 0 };
     this.inventory.clear();
@@ -277,8 +278,27 @@ export class Game {
     void this.save();
   }
 
+  /** Seconds since lying down for the night, or -1 when awake. */
+  private sleepT = -1;
+
+  /** Screen darkness of the night's sleep: 0 → 1 → 0 over two seconds of game time. */
+  get sleepFade(): number { return this.sleepT < 0 ? 0 : Math.max(0, 1 - Math.abs(this.sleepT - 1)); }
+
   rest(): void {
-    const night = this.env.isNight;
+    if (!this.env.isNight) this.finishRest(false);
+    else if (this.sleepT < 0 || this.sleepT >= 1) this.sleepT = 0; // already dozing off: ignore
+  }
+
+  /** The night passes at the darkest point of the fade, so dawn is never seen arriving. */
+  private updateSleep(dt: number): void {
+    if (this.sleepT < 0) return;
+    const before = this.sleepT;
+    this.sleepT += dt;
+    if (before < 1 && this.sleepT >= 1) this.finishRest(true);
+    if (this.sleepT >= 2) this.sleepT = -1;
+  }
+
+  private finishRest(night: boolean): void {
     const hours = night ? ((24 - this.env.hour + 6) % 24 || 24) : 1;
     this.survival.rest(hours);
     this.advanceHours(hours);
@@ -375,6 +395,7 @@ export class Game {
 
   async applySave(save: SaveData): Promise<void> {
     const d = migrate(save);
+    this.sleepT = -1;
     const at = toLocal(d.player.x, d.player.z); // back to the game's own frame
     this.mode = MODES[d.mode] || MODES.realistic;
     this.clock = d.clock || 0;
@@ -422,6 +443,7 @@ export class Game {
   private step(dt: number): void {
     const inp = this.input;
     this.clock += dt;
+    this.updateSleep(dt);
     if (inp.consume('view')) this.setView(this.cam.toggle());
     const look = inp.takeLook();
     this.cam.applyLook(look.x, look.y, inp.takeZoom());

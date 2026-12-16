@@ -153,6 +153,7 @@ body.touch .actions, .touch-ui .actions { display: block; }
 /* overlays */
 .fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
 .fade.on { opacity: 1; transition: opacity 0.3s; }
+.fade.sleep { transition: none; }
 .underwater { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(20,120,130,.10), rgba(5,40,50,.55)); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 .underwater.on { opacity: 1; }
 
