@@ -5,6 +5,7 @@ import type { Game } from '../core/Game';
 import { itemIcon } from './Icons';
 import { ITEMS, RECIPES, type ItemId } from '../config/Items';
 import { MODES, type ModeId } from '../config/GameModes';
+import { ROLL, journalEntry } from '../config/Story';
 import { PRESETS, type Quality } from '../config/GraphicsSettings';
 import { canCraft, recipeCost } from '../gameplay/Crafting';
 import { saveSettings, type SaveData } from '../save/SaveSystem';
@@ -327,7 +328,9 @@ export class UI {
     const craftT = h('button', `tab ${tab === 'craft' ? 'on' : ''}`, 'Craft');
     tapButton(bagT, () => this.showInventory('bag'));
     tapButton(craftT, () => this.showInventory('craft'));
-    tabs.append(bagT, craftT);
+    const journalT = h('button', 'tab', 'Journal');
+    tapButton(journalT, () => this.showJournal(tab));
+    tabs.append(bagT, craftT, journalT);
     body.appendChild(tabs);
     if (tab === 'bag') {
       const items = g.inventory.entries();
@@ -366,6 +369,26 @@ export class UI {
         body.appendChild(row);
       }
     }
+  }
+
+  /** The Roll and the journal entries. Opens from the bag; Back returns to the tab it came from, ✕ to the game. */
+  showJournal(from: 'bag' | 'craft' = 'bag'): void {
+    const { journal, mode } = this.game;
+    const body = this.openModal('Journal', true);
+    const back = h('button', 'btn', '‹ Back to bag');
+    tapButton(back, () => this.showInventory(from));
+
+    const found = new Set([1, ...journal.found]);
+    const roll = h('ol', 'roll');
+    ROLL.forEach((p, i) => {
+      const got = found.has(i + 1);
+      roll.appendChild(h('li', got ? 'found' : '', `<i>${i + 1}</i>${got ? `<span><b>${p.name}</b><small>${p.role}</small></span>` : '<span class="blank" aria-label="not found"></span>'}`));
+    });
+
+    const entries = journal.entries.map((id) => journalEntry(id, mode.id)).filter((e) => e !== null);
+    body.append(back, h('h4', '', `The Roll · ${found.size} of ${ROLL.length}`), roll, h('h4', '', 'Entries'));
+    if (!entries.length) body.appendChild(h('p', 'note', 'Nothing written yet.'));
+    for (const e of entries) body.appendChild(h('div', 'entry', `<b>${e.title}</b><p>${e.text}</p>`));
   }
 
   showPause(): void {
