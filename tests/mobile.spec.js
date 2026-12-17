@@ -66,7 +66,7 @@ test('a real tap fires a button once, and does not press the next screen', async
   expect(await page.evaluate(() => window.__qa ? __qa.state().running : false)).toBeFalsy();
 });
 
-test('bag and craft screens use the SVG icon set (MIC-102)', async ({ page }) => {
+test('bag, craft and journal screens: SVG icons (MIC-102), the Roll and entries (MIC-151)', async ({ page }, info) => {
   await openGame(page);
   await page.evaluate(() => { __qa.give('stick', 3); __qa.give('fiber', 3); });
   await page.locator('.act.bag').tap();
@@ -74,4 +74,23 @@ test('bag and craft screens use the SVG icon set (MIC-102)', async ({ page }) =>
   expect(await page.locator('.item .ic svg').count()).toBe(2);
   await page.locator('button', { hasText: 'Craft' }).first().tap();
   expect(await page.locator('.recipe .ic svg').count()).toBeGreaterThanOrEqual(3);
+
+  // Journal: opens from the bag, starts with only your line, and goes back to the tab it came from
+  await page.locator('.tab', { hasText: 'Journal' }).tap();
+  await expect(page.locator('.roll li')).toHaveCount(13);
+  await expect(page.locator('.roll li.found')).toHaveText(['1YouDeckhand']);
+  await expect(page.getByText('Nothing written yet.')).toBeVisible();
+  await page.getByText('Back to bag').tap();
+  await expect(page.locator('.recipe').first()).toBeVisible();
+
+  await page.evaluate(() => { __qa.mode('family'); __qa.journal('ashore', 2); __qa.journal('water'); });
+  await page.locator('.tab', { hasText: 'Journal' }).tap();
+  await expect(page.locator('.roll li.found')).toHaveText(['1YouDeckhand', '2Rosa IbarraCook']);
+  await expect(page.locator('.roll .blank')).toHaveCount(11);
+  await expect(page.locator('.entry b')).toHaveText(['Ashore', 'Water']);
+  await expect(page.locator('.entry p').first()).toContainText('They may be fine.');
+  await shot(page, info, 'journal');
+  await page.locator('.modal-head .icon-btn').tap();
+  await expect(page.locator('.modal')).toHaveCount(0);
+  expect((await state(page)).paused).toBe(false);
 });
