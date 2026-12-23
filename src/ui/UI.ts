@@ -212,7 +212,11 @@ export class UI {
     const b = this.game.bus;
     b.on('toast', (t) => this.toast(t.text, t.kind));
     b.on('resource:collected', (r) => this.toast(`+1 ${ITEMS[r.kind as ItemId].name}`, 'good', 1400));
-    b.on('player:rested', () => { this.rested = true; this.fade.classList.add('on'); setTimeout(() => this.fade.classList.remove('on'), 900); });
+    b.on('player:rested', () => {
+      this.rested = true;
+      if (this.game.sleepFade) return; // a night's sleep has its own fade, driven in update()
+      this.fade.classList.add('on'); setTimeout(() => this.fade.classList.remove('on'), 900);
+    });
     b.on('player:died', () => { this.fade.classList.add('on'); setTimeout(() => this.fade.classList.remove('on'), 1600); });
   }
 
@@ -276,6 +280,10 @@ export class UI {
     } else this.objective.classList.add('hidden');
 
     this.underwater.classList.toggle('on', g.cam.underwater.active);
+    // Night's sleep: opacity follows game time (so it holds if paused). .fade never takes touches.
+    const sleep = g.sleepFade;
+    this.fade.classList.toggle('sleep', sleep > 0);
+    this.fade.style.opacity = sleep > 0 ? sleep.toFixed(2) : '';
     this.perf.classList.toggle('hidden', !g.settings.showStats);
     if (g.settings.showStats) {
       const info = g.renderer.info.render;
