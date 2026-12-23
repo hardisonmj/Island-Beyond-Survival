@@ -56,7 +56,14 @@ test('gather → craft cordage → craft and place lean-to → rest', async ({ p
   s = await state(page);
   expect(s.interaction?.label).toMatch(/Sleep/);
   await qa(page, 'interact');
-  await waitGame(page, 0.4);
+  // the screen fades first; the night only passes once it is dark
+  await waitGame(page, 0.3);
+  const fade = page.locator('.fade');
+  expect((await state(page)).hour).toBeLessThan(23);
+  expect(Number(await fade.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0);
+  await expect(fade).toHaveCSS('pointer-events', 'none');
+  await waitGame(page, 1.8);
+  await expect(fade).toHaveCSS('opacity', '0');
   s = await state(page);
   expect(s.hour).toBeGreaterThan(5.9);
   expect(s.hour).toBeLessThan(7);
