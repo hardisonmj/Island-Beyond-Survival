@@ -56,6 +56,14 @@ export const LANDMARKS: ReadonlyArray<Landmark> = [
 // facing out to sea toward the wreck: the first thing you see is how you got here
 export const SPAWN = { x: -34, z: 22, yaw: Math.atan2(-(92 + 34), -(248 - 22)) };
 
+/**
+ * Bare footprints (story scene 1.6): from the beach east of camp, above the tide line, to where Black Rock Point begins,
+ * then inland to the foot of the headland slope. Someone walked this in the night, heading for Palm Crescent.
+ */
+export const FOOTPRINTS: ReadonlyArray<[number, number]> = [
+  [60, 30], [85, 34], [110, 40], [135, 47], [160, 53], [185, 63], [205, 74], [222, 76], [238, 66], [250, 50], [262, 32],
+];
+
 /** Heart of Elder Grove (game coordinates): a glade kept free of undergrowth, ringed by the great trees. */
 const GROVE_HEART = { x: 60, z: -1064 };
 

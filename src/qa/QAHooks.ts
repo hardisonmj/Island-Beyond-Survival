@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 // Test hooks, only with ?qa in the URL (players never see them). Same idea as Dino World:
 // tests and the UAT Specialist drive the real game through window.__qa.
-// Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef&hour=0-23&view=first|third&mode=family|realistic&autostart
+// Scene links: ?qa&scene=camp|beach|creek|estuary|jungle|fig|headland|lagoon|reef|prints&hour=0-23&view=first|third&mode=family|realistic&autostart
 // Palm Crescent scenes: plateau, rockpools, palmbeach, crescent; Elder Grove scenes: grove, spring (they stream in as you arrive)
 //              &at=x,z[,yaw[,pitch]] (exact spot) &stats (performance overlay) &survivor (MIC-133 test figure)
 
@@ -22,6 +22,7 @@ const SCENES: Record<string, { x: number; z: number; yaw: number }> = {
   headland: { x: 360, z: 150, yaw: -2.4 },
   lagoon: { x: -380, z: 120, yaw: 2.8 },
   reef: { x: 80, z: 140, yaw: Math.PI },
+  prints: { x: 62, z: 31, yaw: -1.75 }, // on the footprint trail (shown), facing Black Rock Point
   // Palm Crescent (sector east of Wreck Coast; game x = local x + 1024)
   plateau: { x: 1024 - 440, z: 60, yaw: -Math.PI / 2 },
   rockpools: { x: 1024 - 232, z: 150, yaw: Math.PI },
@@ -87,7 +88,9 @@ export function installQA(game: Game, ui: UI): void {
       bounds: game.world.playBounds(),
       chunks: game.terrain.chunks.length,
     }),
-    scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); },
+    scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); if (name === 'prints') api.prints(true); },
+    /** Shows or hides the footprint trail and reports it (stand-in for the C1-10 trigger). */
+    prints: (show?: boolean) => { const t = game.footprints; if (show !== undefined) t.mesh.visible = show; return { visible: t.mesh.visible, count: t.count, distance: t.distance(game.player.pos.x, game.player.pos.z) }; },
     scenes: () => Object.keys(SCENES),
     landmarks: () => [...LANDMARKS, ...PALM_LANDMARKS, ...ELDER_LANDMARKS],
     hour: (h: number) => game.env.setHour(h, game.player.pos),
