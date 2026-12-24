@@ -18,6 +18,12 @@ export class Environment {
   /** Hours, 0..24 */
   hour = 8.5;
   day = 1;
+  /** Lightning, 0..1: lifts the sky, moon and fill light for a moment. Set by whatever makes the storm. */
+  flash = 0;
+  /** Storm cloud, 0..1: hides the stars. */
+  overcast = 0;
+  /** Where the moon and lightning shine from, relative to the focus; null = opposite the sun. */
+  moonFrom: THREE.Vector3 | null = null;
   private stars: THREE.Points;
   private sunDir = new THREE.Vector3();
   private baseFog = 0.0022;
@@ -113,7 +119,7 @@ export class Environment {
     const night = 1 - smoothstep(-0.2, 0.02, elev);
 
     this.skyGain.value = 1 - 0.56 * smoothstep(0.05, 0.6, elev);
-    this.skyNight.value.setRGB(0.012, 0.022, 0.055).multiplyScalar(night);
+    this.skyNight.value.setRGB(0.012, 0.022, 0.055).multiplyScalar(night).addScalar(this.flash * 0.35);
 
     const sunCol = new THREE.Color(1, 0.97, 0.9).lerp(new THREE.Color(1, 0.55, 0.28), golden);
     this.sun.color.copy(sunCol);
@@ -124,10 +130,11 @@ export class Environment {
 
     // moon opposite the sun
     this.moon.position.copy(focus).addScaledVector(this.sunDir, -250).setY(focus.y + 180);
+    if (this.moonFrom) this.moon.position.copy(focus).add(this.moonFrom);
     this.moon.target.position.copy(focus);
-    this.moon.intensity = 0.9 * night; // bright tropical moonlight: night is dark but playable
+    this.moon.intensity = 0.9 * night + 5 * this.flash; // bright tropical moonlight: night is dark but playable
 
-    this.hemi.intensity = 0.3 + 1.0 * day;
+    this.hemi.intensity = 0.3 + 1.0 * day + 1.6 * this.flash;
     this.hemi.color.setRGB(0.32, 0.4, 0.62).lerp(new THREE.Color(0.75, 0.85, 1.0), day);
     this.hemi.groundColor.setRGB(0.1, 0.11, 0.14).lerp(new THREE.Color(0.5, 0.45, 0.32), day);
 
@@ -137,7 +144,7 @@ export class Environment {
     this.fog.color.copy(fogNight).lerp(fogDay, day).lerp(fogSunset, golden * 0.7);
     this.fog.density = this.baseFog * (1 + night * 0.3);
 
-    (this.stars.material as THREE.PointsMaterial).opacity = night * 0.9;
+    (this.stars.material as THREE.PointsMaterial).opacity = night * 0.9 * (1 - this.overcast);
     this.stars.position.copy(focus);
     this.sky.position.copy(focus);
 

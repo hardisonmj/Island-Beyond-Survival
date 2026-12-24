@@ -207,6 +207,9 @@ export class Ocean {
     }
   }
 
+  /** Wave height: 1 = everyday sea, about 2 = storm. */
+  setSwell(scale: number): void { this.material.uniforms.uWaveScale.value = scale; }
+
   setQuality(detail: number): void { this.material.uniforms.uDetail.value = detail; }
 
   update(time: number, camPos: THREE.Vector3, light: OceanLighting): void {
