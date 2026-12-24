@@ -1,5 +1,5 @@
 // The journal: entries the player has earned and the survivors found so far (the Roll).
-// Data only; the journal panel (C1-04) and the triggers that add entries (C1-06) come later.
+// Data only; gameplay/Story.ts writes the entries and ui/UI.ts shows them.
 // Roll number 1 is the player and is always ticked, so it is not stored.
 
 export const ROLL_SIZE = 13;

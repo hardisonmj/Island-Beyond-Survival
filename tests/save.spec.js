@@ -38,7 +38,7 @@ test('save and reload restores position, items, buildings, mode and time', async
   expect(after.mode).toBe('family');
   expect(Math.abs(after.hour - before.hour)).toBeLessThan(0.3);
   expect(after.view).toBe('first');
-  expect(after.journal, 'journal and Roll survive Continue').toEqual({ entries: ['ashore', 'water'], found: [2, 5] });
+  expect(after.journal, 'journal and Roll survive Continue').toEqual({ entries: ['fire', 'ashore', 'water'], found: [2, 5] });
 });
 
 test('a v1 save from before world coordinates loads in the right place, and the original is kept', async ({ page }) => {
