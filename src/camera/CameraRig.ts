@@ -5,9 +5,11 @@ import * as THREE from 'three';
 import { World } from '../world/World';
 import { Colliders } from '../world/Colliders';
 import type { PlayerController } from '../player/PlayerController';
-import { clamp } from '../util/noise';
+import { clamp, smoothstep } from '../util/noise';
 
 export type View = 'first' | 'third';
+
+const WAKE = 2; // seconds from lying on the sand to standing
 
 export class CameraRig {
   yaw = 0;
@@ -21,8 +23,14 @@ export class CameraRig {
   private tpPos = new THREE.Vector3();
   private pivot = new THREE.Vector3();
   private dir = new THREE.Vector3();
+  /** Seconds since waking on the beach, or WAKE when up. First person only. */
+  private wakeT = WAKE;
 
   constructor(readonly camera: THREE.PerspectiveCamera, private world: World, private colliders: Colliders) {}
+
+  /** New Game in first person: the eyes start low, looking up, and rise. */
+  wake(): void { this.wakeT = this.view === 'first' ? 0 : WAKE; }
+  endWake(): void { this.wakeT = WAKE; }
 
   setView(v: View): void { this.view = v; }
   toggle(): View { this.view = this.view === 'first' ? 'third' : 'first'; return this.view; }
@@ -49,7 +57,10 @@ export class CameraRig {
 
     this.dir.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
 
-    const eye = player.eyeHeight();
+    this.wakeT = Math.min(WAKE, this.wakeT + dt);
+    const down = 1 - smoothstep(0, WAKE, this.wakeT); // 1 lying down … 0 standing
+    if (down > 0) { this.dir.y += 0.35 * down; this.dir.normalize(); }
+    const eye = player.eyeHeight() - 1.3 * down;
     this.fpPos.set(player.pos.x, player.pos.y + eye, player.pos.z);
     this.fpPos.x += -Math.sin(this.yaw) * 0.12;
     this.fpPos.z += -Math.cos(this.yaw) * 0.12;

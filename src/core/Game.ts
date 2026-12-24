@@ -39,6 +39,9 @@ export interface Interaction {
   secondary?: Interaction;
 }
 
+/** New Game begins just after sunrise, low light from the east (scene 1.2). */
+const START_HOUR = 6.5;
+
 export class Game {
   readonly bus = new EventBus();
   readonly renderer: THREE.WebGLRenderer;
@@ -189,8 +192,8 @@ export class Game {
     this.cam.yaw = SPAWN.yaw;
     this.cam.pitch = -0.12;
     this.env.day = 1;
-    this.env.setHour(8.5, this.player.pos);
-    if (start) this.start();
+    this.env.setHour(start ? START_HOUR : 8.5, this.player.pos); // 8.5: the bright island behind the title menu
+    if (start) { this.cam.wake(); this.start(); }
   }
 
   start(): void {
@@ -410,6 +413,7 @@ export class Game {
   async applySave(save: SaveData): Promise<void> {
     const d = migrate(save);
     this.sleepT = -1;
+    this.cam.endWake();
     const at = toLocal(d.player.x, d.player.z); // back to the game's own frame
     this.mode = MODES[d.mode] || MODES.realistic;
     this.clock = d.clock || 0;
@@ -462,6 +466,7 @@ export class Game {
     this.updateSleep(dt);
     if (inp.consume('view')) this.setView(this.cam.toggle());
     const look = inp.takeLook();
+    if (look.x || look.y || inp.move.x || inp.move.y) this.cam.endWake(); // any touch hands over control at once
     this.cam.applyLook(look.x, look.y, inp.takeZoom());
 
     if (this.structures.placing) {
