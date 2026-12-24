@@ -142,10 +142,10 @@ export class SaveSystem {
 }
 
 /** Small settings blob (graphics, controls) — separate from the world save. */
-export interface Settings { quality: string | null; lookSensitivity: number; invertY: boolean; showStats: boolean; audio: number }
+export interface Settings { quality: string | null; lookSensitivity: number; invertY: boolean; showStats: boolean; audio: number; /** last camera view, so New Game starts in it */ view: View }
 const SETTINGS_KEY = 'ibs_settings';
 export function loadSettings(): Settings {
-  const d: Settings = { quality: null, lookSensitivity: 1, invertY: false, showStats: false, audio: 0.7 };
+  const d: Settings = { quality: null, lookSensitivity: 1, invertY: false, showStats: false, audio: 0.7, view: 'third' };
   try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return d; }
 }
 export function saveSettings(s: Settings): void {
