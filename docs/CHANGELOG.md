@@ -1,6 +1,7 @@
 # CHANGELOG.md
 
 ## Unreleased
+- Fix (MIC-173): the world no longer vanishes for one frame each time adaptive resolution changes. The pixel ratio is now set before drawing, not after. Shared core: two lines swapped in `Game.loop`.
 - Journal panel (MIC-151, C1-04): Bag → Journal shows the thirteen places on the Roll (your line and found survivors by name, the rest blank) and the saved entries in the storyboard's words, with an empty state; Family mode adds its line to "Ashore". Back returns to the bag, ✕ to the game. Names and entry text live in `src/config/Story.ts`. Entries are not written by play yet (C1-06). Test: the bag screen test now covers it. Not yet checked on a real phone.
 - Sleep fade (MIC-135, C1-07): sleeping at night now fades the screen out and back in over two seconds, and dawn arrives while it is dark, so you never see the jump. Touches stay live throughout. Resting by day is unchanged.
 - Journal and Roll saved (MIC-146, C1-03): saves now keep journal entries and the survivors found on the Roll (`src/gameplay/Journal.ts`, optional `journal` field on the save, no version bump). A save without it (v1 or v2 from before) loads with both empty; New Game clears them. No visible change yet; the panel (C1-04) and entry triggers (C1-06) follow. Tests: the round-trip test checks they survive Continue and the v1 test checks an old save starts empty. Shared code touched: `src/save/`, `src/core/Game.ts` (approved in MIC-140). Not yet checked on a real phone (nothing visible to check).
