@@ -91,6 +91,8 @@ export function installQA(game: Game, ui: UI): void {
     }),
     scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); if (name === 'prints') { api.prints(true); api.smoke(true); } },
     yaw: () => game.cam.yaw,
+    /** Plays one part of the storm sound (C1-11) and reports what has sounded. */
+    storm: (part?: 'start' | 'stop' | 'update' | 'thunder' | 'crash' | 'plunge') => { const s = game.audio.storm; if (part === 'start') s?.start(false); else if (part === 'thunder') s?.thunder(0.8); else if (part) s?.[part](); return s ? { ...s.stats } : null; },
     /** Shows or hides the distant smoke. */
     smoke: (show?: boolean) => { if (show !== undefined) game.smoke.mesh.visible = show; return game.smoke.mesh.visible; },
     /** Shows or hides the footprint trail and reports it (stand-in for the C1-10 trigger). */

@@ -5,6 +5,8 @@
 // Recorded CC0 loops can replace or layer on top later (MIC-100); the interface stays the same.
 // The context starts only after a user gesture (browser rule).
 
+import { Storm } from './Storm';
+
 export type Surface = 'sand' | 'soil' | 'rock' | 'water';
 
 export interface AmbienceContext {
@@ -38,6 +40,8 @@ export class Ambience {
   private nextCricket = 0;
   private target = { surf: 0, wind: 0, creek: 0, insects: 0 };
   private counts = { birds: 0, crickets: 0, steps: { sand: 0, soil: 0, rock: 0, water: 0 } as Record<Surface, number> };
+  /** The prologue's storm; null until the audio context exists. */
+  storm: Storm | null = null;
   volume = 0.7;
 
   start(): void {
@@ -78,6 +82,7 @@ export class Ambience {
     const depth = ctx.createGain(); depth.gain.value = 0.45;
     lfo.connect(depth); depth.connect(am.gain); lfo.start();
     this.insects = ins;
+    this.storm = new Storm(ctx, this.master, noise, this.white);
   }
 
   update(t: number, c: AmbienceContext): void {
