@@ -28,6 +28,8 @@ import { ITEMS, type ItemId } from '../config/Items';
 import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../config/GraphicsSettings';
 import { Journal } from '../gameplay/Journal';
 import { Story } from '../gameplay/Story';
+import { Prologue } from '../gameplay/Prologue';
+import { StormShot } from '../world/StormShot';
 import { SaveSystem, SAVE_VERSION, migrate, toWorld, toLocal, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
 import { Ambience, type Surface } from '../audio/Ambience';
 
@@ -75,6 +77,8 @@ export class Game {
   /** game-clock seconds of active play (drives respawns) */
   clock = 0;
   time = 0;
+  /** The storm before New Game, while it plays. */
+  prologue: Prologue | null = null;
   running = false;
   paused = true;
   interaction: Interaction | null = null;
@@ -169,7 +173,7 @@ export class Game {
     this.newGame('realistic', false);
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { if (this.running) void this.save(); this.audio.suspend(); } else if (!this.paused) this.audio.resume();
+      if (document.hidden) { if (this.running) void this.save(); this.audio.suspend(); } else if (!this.paused || this.prologue) this.audio.resume();
     });
     window.addEventListener('pagehide', () => { if (this.running) void this.save(); });
     this.resize();
@@ -196,6 +200,23 @@ export class Game {
     this.env.day = 1;
     this.env.setHour(start ? START_HOUR : 8.5, this.player.pos); // 8.5: the bright island behind the title menu
     if (start) { this.cam.wake(); this.start(); }
+  }
+
+  /** New Game from the menu: the storm first, then the beach (emits 'prologue:done'). Nothing is saved until the beach. */
+  playPrologue(mode: ModeId): void {
+    this.newGame(mode, false);
+    this.audio.start();
+    const steady = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.prologue = new Prologue(mode, new StormShot(this.scene, this.env, this.ocean), this.audio.storm, steady);
+  }
+
+  endPrologue(): void {
+    const p = this.prologue;
+    if (!p) return;
+    this.prologue = null;
+    p.dispose();
+    this.newGame(p.mode);
+    this.bus.emit('prologue:done', {});
   }
 
   start(): void {
@@ -456,7 +477,11 @@ export class Game {
     this.frameMs = this.frameMs * 0.9 + rawDt * 1000 * 0.1;
     this.fps = 1000 / Math.max(1, this.frameMs);
     this.time += dt;
-    if (this.running && !this.paused) this.step(dt);
+    if (this.prologue) {
+      this.prologue.update(dt, this.camera);
+      this.env.setHour(23.3, this.camera.position);
+      if (this.prologue.done) this.endPrologue();
+    } else if (this.running && !this.paused) this.step(dt);
     else this.idleCamera(dt);
     this.render(dt);
     if (this.running && !this.paused) this.adapt(rawDt);
@@ -541,7 +566,7 @@ export class Game {
 
   private render(dt: number): void {
     const water = this.player.waterLevelAt(this.player.pos.x, this.player.pos.z);
-    this.cam.update(dt, this.player, Math.max(0, water));
+    if (!this.prologue) this.cam.update(dt, this.player, Math.max(0, water)); // the storm shot holds its own camera
     const viewDist = PRESETS[this.quality].viewDistance;
     this.vegetation.update(this.player.pos, this.camera.position, viewDist, this.time);
     this.terrain.cull(this.camera.position, viewDist);

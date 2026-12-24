@@ -211,3 +211,57 @@ test('chapter 1 ends: the second dawn brings the prints and smoke, reaching them
   expect((await state(page)).story).toEqual({ seen: [], chapter: 0 });
   expect(await signs()).toEqual([false, false]);
 });
+
+/** From the title menu, like a player: New game, then a mode. */
+async function newGameFromMenu(page, mode) {
+  await page.goto('/index.html?qa');
+  await page.locator('.title .btn', { hasText: 'New game' }).tap({ timeout: 90_000 });
+  await page.locator(`.mode-card.${mode}`).tap();
+  await page.waitForFunction(() => __qa.prologue().playing);
+}
+const prologueAt = (page, t) => page.waitForFunction((x) => __qa.prologue().t >= x || !__qa.prologue().playing, t, { timeout: 120_000 }).then(() => qa(page, 'prologue'));
+
+test('prologue: the roll call plays over the storm, then the beach at 06:30, and its effects are freed (MIC-139, MIC-150)', async ({ page }, info) => {
+  await newGameFromMenu(page, 'realistic');
+  const first = await prologueAt(page, 1.5);
+  expect(first.line).toBe('Orrin has the wheel.');
+  await expect(page.locator('.prologue p')).toHaveText('Orrin has the wheel.');
+  expect((await state(page)).running, 'nothing to save yet').toBe(false);
+  await page.waitForFunction(() => __qa.prologue().flash > 0.1); // lightning
+  await shot(page, info, 'storm');
+  expect((await prologueAt(page, 11)).line).toBe('Reef!');
+  await page.waitForFunction(() => __qa.state().running, null, { timeout: 120_000 }); // runs out by itself
+  await waitGame(page, 0.3);
+  const s = await state(page), after = await qa(page, 'prologue');
+  expect(after.storm).toMatchObject({ on: false, thunder: 3, crash: 1, plunge: 1 });
+  expect(after.playing).toBe(false);
+  expect(after.flash).toBe(0);
+  expect(s.day).toBe(1);
+  expect(s.hour).toBeGreaterThanOrEqual(6.5);
+  expect(s.hour).toBeLessThan(6.7);
+  await expect(page.locator('.prologue')).toHaveCount(0);
+  expect(await page.evaluate(() => !!__qa.find('storm-shot')), 'storm removed from the scene').toBe(false);
+
+  // Continue never plays it
+  await qa(page, 'save');
+  await page.goto('/index.html?qa');
+  await page.getByText('Continue').tap({ timeout: 90_000 });
+  await page.waitForFunction(() => __qa.state().running);
+  expect((await qa(page, 'prologue')).playing).toBe(false);
+});
+
+test('prologue: one tap skips it; Family is gentler; reduced motion has no lightning (MIC-150)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await newGameFromMenu(page, 'family');
+  const p = await prologueAt(page, 3); // the first strike is at 2.6 s
+  expect(p.storm.thunder).toBe(1);
+  expect(p.flash, 'steady light, no flash').toBeCloseTo(0.22, 2);
+  await page.locator('.prologue').tap();
+  await page.waitForFunction(() => __qa.state().running);
+  const s = await state(page);
+  expect(s.mode).toBe('family');
+  expect(s.hour).toBeLessThan(6.6);
+  expect(s.paused).toBe(false);
+  expect(await page.evaluate(() => __qa.prologue().storm.crash), 'no splintering hull in Family').toBe(0);
+  await expect(page.locator('.objective')).toContainText('Gather');
+});
