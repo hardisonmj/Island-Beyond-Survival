@@ -172,3 +172,12 @@ body.touch .actions, .touch-ui .actions { display: block; }
   .stat .bar { width: 72px; height: 6px; }
   .actions { transform: scale(0.88); transform-origin: bottom right; }
 }
+
+/* Prologue (scene 1.1): the roll call over the storm. The whole screen is one skip button. */
+#ui > .prologue { position: fixed; inset: 0; z-index: 30; pointer-events: auto; border: 0; padding: 0; background: none; color: #f3ead6; font: inherit; }
+.prologue .dark { position: absolute; inset: 0; background: #000; opacity: 1; }
+.prologue p { position: absolute; left: 8%; right: 8%; bottom: 24%; margin: 0; font-size: 24px; line-height: 1.35; text-align: center; text-shadow: 0 2px 10px #000, 0 0 3px #000; }
+.prologue p.in { animation: prologue-in 0.5s ease-out; }
+.prologue small { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom)); font-size: 13px; opacity: 0.75; text-shadow: 0 1px 4px #000; }
+@keyframes prologue-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .prologue p.in { animation: none; } }

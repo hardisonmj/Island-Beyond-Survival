@@ -90,9 +90,12 @@ export function installQA(game: Game, ui: UI): void {
       chunks: game.terrain.chunks.length,
     }),
     scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); if (name === 'prints') { api.prints(true); api.smoke(true); } },
+    find: (name: string) => game.scene.getObjectByName(name)?.name ?? null,
     yaw: () => game.cam.yaw,
     /** Plays one part of the storm sound (C1-11) and reports what has sounded. */
     storm: (part?: 'start' | 'stop' | 'update' | 'thunder' | 'crash' | 'plunge') => { const s = game.audio.storm; if (part === 'start') s?.start(false); else if (part === 'thunder') s?.thunder(0.8); else if (part) s?.[part](); return s ? { ...s.stats } : null; },
+    /** The prologue while it plays: seconds in, the line shown, darkness and what the storm has sounded. */
+    prologue: () => ({ playing: !!game.prologue, t: game.prologue?.t ?? 0, line: game.prologue?.line ?? '', dark: game.prologue?.dark ?? 0, flash: game.env.flash, storm: game.audio.storm ? { ...game.audio.storm.stats } : null, geometries: game.renderer.info.memory.geometries, textures: game.renderer.info.memory.textures }),
     /** Shows or hides the distant smoke. */
     smoke: (show?: boolean) => { if (show !== undefined) game.smoke.mesh.visible = show; return game.smoke.mesh.visible; },
     /** Shows or hides the footprint trail and reports it (stand-in for the C1-10 trigger). */

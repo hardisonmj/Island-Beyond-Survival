@@ -19,7 +19,7 @@ Every asset, its source and licence, budget and status. Phase 1 uses **only proc
 | WATER-002 | Creek ribbon + flow shader | `world/Ocean.ts` | Mesh + standard material with flow patch | Original | Kahu Creek | 1 draw, a few ALU ops per pixel | First pass |
 | SKY-001 | Sky | `three/addons/objects/Sky.js` | Shader | Three.js, MIT | Sky | 1 draw | Production-ready |
 | PROP-001 | Crash camp crates, barrel, sail | `world/Props.ts` | Primitives | Original | Spawn | <1k tris | Blockout |
-| PROP-002 | Wreck of the Meridian | `world/Props.ts` | Extruded shape | Original | Landmark | ~1k tris | Blockout (→ authored model + interior, Phase 6) |
+| PROP-002 | Wreck of the Meridian | `world/Props.ts` | Extruded hull, merged spars, torn sail | Original | Landmark, prologue | ~1.5k tris, 3 draws | Blockout (→ authored model + interior, Phase 6) |
 | BLD-001 | Lean-to shelter | `gameplay/Structures.ts` | Primitives + thatch | Original | Shelter | <1k tris | Blockout |
 | BLD-002 | Campfire + flame shader | same | Primitives + GLSL | Original | Light | <1k tris | First pass |
 | RES-001 | Resource pickups (stick, stone, frond, coconut, fiber) | `gameplay/ResourceNodes.ts` | Primitives | Original | Gathering | instanced | Blockout |

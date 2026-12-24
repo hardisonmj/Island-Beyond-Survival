@@ -41,3 +41,9 @@ export const STORY_LINES: Record<LineId, Partial<Record<ModeId, string>>> = {
   alive: { realistic: 'Someone else is alive.', family: 'Someone else is alive.' },
   safe: { family: 'You are safe by the fire.' },
 };
+
+/** The roll call in the prologue (scene 1.1), one short line each. */
+export const PROLOGUE_LINES: Record<ModeId, readonly string[]> = {
+  realistic: ['Orrin has the wheel.', 'Rosa, the galley.', 'Ines, the chart.', 'Thirteen aboard.', 'Reef!'],
+  family: ['Orrin has the wheel.', 'Rosa, the galley.', 'Ines, the chart.', 'Thirteen aboard.', 'All hands, swim for the beach.'],
+};

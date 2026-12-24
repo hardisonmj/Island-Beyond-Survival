@@ -12,6 +12,8 @@ export interface GameEvents {
   'story:signs': { show: boolean };
   /** A chapter was finished just now. */
   'story:chapter': { done: number };
+  /** The prologue ran out or was skipped; New Game has begun. */
+  'prologue:done': Record<string, never>;
   'structure:built': { type: string };
   'player:rested': { hours: number };
   'player:died': { penalty: string };

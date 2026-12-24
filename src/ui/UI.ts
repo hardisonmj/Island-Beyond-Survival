@@ -117,12 +117,41 @@ export class UI {
       const mode = MODES[id];
       const card = h('button', `mode-card ${id}`, `<b>${mode.name}</b><span>${mode.tagline}</span>`);
       tapButton(card, () => {
-        const go = () => { this.closeModal(); title.remove(); void this.game.saves.clear().then(() => { this.game.newGame(id); this.enterGame(); }); };
+        const go = () => { this.closeModal(); title.remove(); void this.game.saves.clear().then(() => this.showPrologue(id)); };
         if (this.savedExists) this.confirm('Start over? Your current island will be replaced.', go); else go();
       });
       m.appendChild(card);
     }
     m.appendChild(h('p', 'note', 'You can switch modes any time from the pause menu without losing progress.'));
+  }
+
+  /** The storm and roll call (scene 1.1). One tap, or any key, skips it. */
+  private showPrologue(mode: ModeId): void {
+    const el = h('button', 'prologue', '<div class="dark"></div><p aria-live="polite"></p><small>Tap to skip</small>');
+    const text = el.querySelector('p')!, dark = el.querySelector('.dark') as HTMLElement;
+    const skip = () => this.game.endPrologue();
+    const key = (e: KeyboardEvent) => { e.preventDefault(); skip(); };
+    tapButton(el, skip);
+    window.addEventListener('keydown', key);
+    this.root.appendChild(el);
+    this.game.playPrologue(mode);
+    const draw = () => {
+      const p = this.game.prologue;
+      if (!p) return;
+      requestAnimationFrame(draw);
+      dark.style.opacity = p.dark.toFixed(2);
+      const line = p.line;
+      if (text.textContent !== line) { text.textContent = line; text.classList.remove('in'); void text.offsetWidth; text.classList.add('in'); }
+    };
+    draw();
+    const off = this.game.bus.on('prologue:done', () => {
+      off();
+      window.removeEventListener('keydown', key);
+      el.remove();
+      this.enterGame();
+      this.fade.classList.add('on'); // the beach comes up out of the dark
+      setTimeout(() => this.fade.classList.remove('on'), 350);
+    });
   }
 
   private continueGame(save: SaveData): void {
