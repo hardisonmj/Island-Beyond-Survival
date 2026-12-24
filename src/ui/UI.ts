@@ -306,9 +306,9 @@ export class UI {
 
     // objective tracker (guidance)
     if (g.mode.guidance) {
-      const next = OBJECTIVES.find((o) => !(o.id === 'rest' ? this.rested : o.done(g)));
+      const next = OBJECTIVES.find((o) => !(o.done(g) || (o.id === 'rest' && this.rested)));
       this.objective.classList.toggle('hidden', !next);
-      if (next) this.objective.textContent = `▸ ${next.text}`;
+      this.objective.textContent = next ? `▸ ${next.text}` : '';
     } else this.objective.classList.add('hidden');
 
     this.underwater.classList.toggle('on', g.cam.underwater.active);

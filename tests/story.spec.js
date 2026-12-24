@@ -60,8 +60,11 @@ test('signs of someone else: the footprints are hidden until shown, cost one dra
 
 test('New Game starts at 06:30 facing the wreck, rises to its feet, and the first pickup writes Ashore (MIC-147)', async ({ page }, info) => {
   await openGame(page);
+  // the last view used is where New Game starts, also after a reload
   await qa(page, 'view', 'first');
-  await waitGame(page, 1); // let the view settle before starting again
+  await page.reload();
+  await page.waitForFunction(() => window.__qa && __qa.state().running, null, { timeout: 90_000 });
+  expect((await state(page)).view).toBe('first');
   await page.evaluate(() => { __qa.start('family'); });
   await waitGame(page, 0.1);
   const lying = await state(page);
@@ -78,9 +81,9 @@ test('New Game starts at 06:30 facing the wreck, rises to its feet, and the firs
   const d = Math.hypot(wreck.x - up.pos.x, wreck.z - up.pos.z);
   expect((-Math.sin(yaw) * (wreck.x - up.pos.x) - Math.cos(yaw) * (wreck.z - up.pos.z)) / d).toBeGreaterThan(0.98);
 
-  // a second start, cut short by a thumb on the stick: standing at once
+  // a second start, cut short by one still tap: standing at once
   await page.evaluate(() => { __qa.start('family'); });
-  await qa(page, 'stick', 0, 1, 0.2);
+  await page.touchscreen.tap(300, 420);
   await waitGame(page, 0.3);
   expect((await state(page)).camera.y - lying.camera.y).toBeGreaterThan(0.6);
 
@@ -195,6 +198,7 @@ test('chapter 1 ends: the second dawn brings the prints and smoke, reaching them
   expect(s.story).toEqual({ seen: ['alive'], chapter: 1 });
   await expect(page.locator('.toast', { hasText: 'Someone else is alive.' })).toBeVisible();
   await expect(page.locator('.objective')).not.toContainText('footprints');
+  await expect(page.locator('.objective'), 'never sent back to resting after day one').not.toContainText('Rest');
   await shot(page, info, 'found');
 
   // saved without being asked, and still there after Continue

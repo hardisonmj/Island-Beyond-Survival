@@ -89,7 +89,7 @@ export function installQA(game: Game, ui: UI): void {
       bounds: game.world.playBounds(),
       chunks: game.terrain.chunks.length,
     }),
-    scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); if (name === 'prints') { api.prints(true); api.smoke(true); } },
+    scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); if (name === 'prints') game.env.day = Math.max(2, game.env.day); /* the story shows them from day two */ },
     find: (name: string) => game.scene.getObjectByName(name)?.name ?? null,
     yaw: () => game.cam.yaw,
     /** Plays one part of the storm sound (C1-11) and reports what has sounded. */

@@ -43,6 +43,8 @@ export interface Interaction {
 
 /** New Game begins just after sunrise, low light from the east (scene 1.2). */
 const START_HOUR = 6.5;
+/** Overall brightness. Under trees at night it opens up to NIGHT_EYES times this, as eyes adjust to the dark. */
+const EXPOSURE = 0.85, NIGHT_EYES = 2.6;
 
 export class Game {
   readonly bus = new EventBus();
@@ -107,7 +109,7 @@ export class Game {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.85;
+    this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 12000);
 
@@ -155,7 +157,9 @@ export class Game {
     this.player = new PlayerController(this.world, this.colliders);
     this.scene.add(this.player.model.root);
     this.cam = new CameraRig(this.camera, this.world, this.colliders);
+    this.cam.setView(this.settings.view === 'first' ? 'first' : 'third', true);
     this.input = new Input(canvas, touchLayer);
+    window.addEventListener('pointerdown', () => this.cam.endWake(), true); // any touch ends the rise, a still tap too
     this.input.settings.lookSensitivity = this.settings.lookSensitivity;
     this.input.settings.invertY = this.settings.invertY;
     this.audio.volume = this.settings.audio;
@@ -463,6 +467,7 @@ export class Game {
 
   setView(v: View): void {
     this.cam.setView(v);
+    if (this.settings.view !== v) { this.settings.view = v; saveSettings(this.settings); }
     this.bus.emit('view:changed', { view: v });
   }
 
@@ -525,13 +530,16 @@ export class Game {
     if (this.autosaveTimer > 30) { this.autosaveTimer = 0; void this.save(); }
     const p = this.player.pos;
     const inland = shoreZ(p.x) - p.z;
+    const canopy = Math.min(1, Math.max(0, (inland - 70) / 90));
+    const eyes = EXPOSURE * (1 + (NIGHT_EYES - 1) * canopy * (1 - this.env.daylight));
+    this.renderer.toneMappingExposure += (eyes - this.renderer.toneMappingExposure) * (1 - Math.exp(-dt * 1.5));
     this.audio.update(this.time, {
       shoreDist: Math.abs(inland),
       underwater: this.cam.underwater.active,
       altitude: p.y,
       nearFire,
       daylight: this.env.daylight,
-      canopy: Math.min(1, Math.max(0, (inland - 70) / 90)),
+      canopy,
       creekDist: this.world.creekDist(p.x, p.z),
     });
     this.footsteps();

@@ -102,7 +102,7 @@ export class Input {
       this.touchActive = true;
       document.body.classList.add('touch');
       if (this.blocked) return;
-      L.setPointerCapture(e.pointerId);
+      try { L.setPointerCapture(e.pointerId); } catch { /* the finger already lifted */ }
       const leftSide = e.clientX < window.innerWidth * 0.42;
       if (leftSide && this.joy.id === -1) {
         this.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };

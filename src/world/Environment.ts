@@ -117,9 +117,12 @@ export class Environment {
     const day = smoothstep(-0.12, 0.25, elev);
     const golden = smoothstep(0.35, 0.0, Math.abs(elev)) * smoothstep(-0.15, 0.0, elev);
     const night = 1 - smoothstep(-0.2, 0.02, elev);
+    // the half hour round sunrise and sunset, when the sun is at the horizon but the sky still lights the land
+    const dusk = smoothstep(0.22, 0.02, elev) * smoothstep(-0.32, -0.06, elev);
 
     this.skyGain.value = 1 - 0.56 * smoothstep(0.05, 0.6, elev);
     this.skyNight.value.setRGB(0.012, 0.022, 0.055).multiplyScalar(night).addScalar(this.flash * 0.35);
+    this.skyNight.value.r += 0.13 * dusk; this.skyNight.value.g += 0.12 * dusk; this.skyNight.value.b += 0.2 * dusk;
 
     const sunCol = new THREE.Color(1, 0.97, 0.9).lerp(new THREE.Color(1, 0.55, 0.28), golden);
     this.sun.color.copy(sunCol);
@@ -134,14 +137,14 @@ export class Environment {
     this.moon.target.position.copy(focus);
     this.moon.intensity = 0.9 * night + 5 * this.flash; // bright tropical moonlight: night is dark but playable
 
-    this.hemi.intensity = 0.3 + 1.0 * day + 1.6 * this.flash;
+    this.hemi.intensity = 0.3 + 1.0 * day + 0.32 * night + 0.6 * dusk + 1.6 * this.flash;
     this.hemi.color.setRGB(0.32, 0.4, 0.62).lerp(new THREE.Color(0.75, 0.85, 1.0), day);
     this.hemi.groundColor.setRGB(0.1, 0.11, 0.14).lerp(new THREE.Color(0.5, 0.45, 0.32), day);
 
     const fogDay = new THREE.Color(0.73, 0.82, 0.88);
     const fogSunset = new THREE.Color(0.93, 0.68, 0.5);
     const fogNight = new THREE.Color(0.05, 0.075, 0.12);
-    this.fog.color.copy(fogNight).lerp(fogDay, day).lerp(fogSunset, golden * 0.7);
+    this.fog.color.copy(fogNight).lerp(fogDay, day).lerp(fogSunset.multiplyScalar(0.3 + 0.7 * smoothstep(0, 0.6, day)), golden * 0.7);
     this.fog.density = this.baseFog * (1 + night * 0.3);
 
     (this.stars.material as THREE.PointsMaterial).opacity = night * 0.9 * (1 - this.overcast);

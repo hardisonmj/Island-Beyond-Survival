@@ -10,7 +10,7 @@ import { STORY_LINES, journalEntry, type LineId } from '../config/Story';
 export interface StorySave { seen: string[]; chapter?: number }
 export interface StoryState { thirst: number; day: number; hour: number; hasShelter: boolean; mode: ModeId; printsDist: () => number }
 
-const PRINTS_REACH = 3; // metres from the line of prints that counts as finding them
+const PRINTS_REACH = 5; // metres from the line of prints that counts as finding them
 
 export class Story {
   private seen = new Set<string>();

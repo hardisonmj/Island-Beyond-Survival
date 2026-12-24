@@ -62,7 +62,7 @@ export class StormShot {
 
     const wreck = LANDMARKS.find((l) => l.id === 'wreck')!;
     this.at.set(wreck.x - 17, 2.6, wreck.z - 22);
-    this.look.set(wreck.x + 2.6, 5.6, wreck.z - 1);
+    this.look.set(wreck.x - 3, 5.6, wreck.z + 2.4);
     this.glow.position.set(wreck.x - 3.6, 5.2, wreck.z - 3.2);
     this.group.add(this.rain, this.glow);
     this.group.name = 'storm-shot';

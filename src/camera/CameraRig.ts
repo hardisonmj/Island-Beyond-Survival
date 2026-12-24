@@ -32,7 +32,8 @@ export class CameraRig {
   wake(): void { this.wakeT = this.view === 'first' ? 0 : WAKE; }
   endWake(): void { this.wakeT = WAKE; }
 
-  setView(v: View): void { this.view = v; }
+  /** `now` skips the blend (start-up). */
+  setView(v: View, now = false): void { this.view = v; if (now) this.blend = v === 'third' ? 1 : 0; }
   toggle(): View { this.view = this.view === 'first' ? 'third' : 'first'; return this.view; }
   get isFirstPerson(): boolean { return this.blend < 0.5; }
 
