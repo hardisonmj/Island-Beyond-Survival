@@ -2,6 +2,15 @@
 
 Measured, not guessed. **Real-device numbers are still missing** — the rows below are from headless Chrome with a *software* GPU (SwiftShader), which is far slower than any phone, so frame times there are meaningless. Draw calls and triangles are real.
 
+## 2026-12-23 · MIC-172 · realism pass 1 · High preset, 390×560 · software GPU
+| | beach / camp / palms / jungle / creek / cliff — triangles | Draw calls |
+|---|---|---|
+| Before and after (identical) | 315k / 397k / 457k / 428k / 438k / 270k | 98 / 141 / 137 / 103 / 112 / 66 |
+- Ground relief is packed beside the height in the same three textures, so the ground reads no extra textures. Added cost is arithmetic per pixel on ground, leaves and creek, plus three texture reads per pixel on boulders.
+- Building the three ground textures at start takes 213 ms instead of 120 ms (build machine, not a phone).
+- Bundle: game code 216.7 → 222.8 kB raw, 74.8 → 76.8 kB gzip. No new assets.
+- **Risk to check:** mid-range phones are pixel-bound (45 fps on a Moto G71). Frame rate after this change is not measured on any phone.
+
 ## 2026-12-03 · MIC-99 PR 4 · save v2
 - No rendering change. Bundle: game code 204.9 kB raw / 69.9 kB gzip (+0.5 kB / +0.2 kB over PR 3); bake worker and three.js chunks unchanged.
 

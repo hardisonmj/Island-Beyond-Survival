@@ -10,14 +10,15 @@ export interface PlantParts { trunk?: THREE.BufferGeometry; leaves?: THREE.Buffe
 /** A tapered tube along a list of points (radius per point). */
 function taperedTube(points: THREE.Vector3[], radii: number[], radial: number, vRepeat: number): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
+  // one reference direction for the whole tube: switching it part-way twists the rings and pinches the trunk
+  const ref = Math.abs(new THREE.Vector3().subVectors(points[points.length - 1], points[0]).normalize().y) > 0.7 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
   let lenAcc = 0;
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
     const next = points[Math.min(i + 1, points.length - 1)];
     const prev = points[Math.max(i - 1, 0)];
     const tan = new THREE.Vector3().subVectors(next, prev).normalize();
-    const side = new THREE.Vector3().crossVectors(tan, Math.abs(tan.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : up).normalize();
+    const side = new THREE.Vector3().crossVectors(tan, ref).normalize();
     const bin = new THREE.Vector3().crossVectors(side, tan).normalize();
     if (i > 0) lenAcc += p.distanceTo(points[i - 1]);
     for (let k = 0; k <= radial; k++) {

@@ -21,8 +21,8 @@ const C = {
   deep: new THREE.Color(0x5f6e60),
   grassSand: new THREE.Color(0xa8a26a),
   grass: new THREE.Color(0x6c8a3a),
-  jungle: new THREE.Color(0x4a4a28),
-  moss: new THREE.Color(0x3d4c23),
+  jungle: new THREE.Color(0x66593a),
+  moss: new THREE.Color(0x51602f),
   rock: new THREE.Color(0x35322f),
   rockLight: new THREE.Color(0x4f4a44),
   mud: new THREE.Color(0x5a4f37),
@@ -91,18 +91,29 @@ function makeMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <common>', '#include <common>\nuniform sampler2D sandTex;\nuniform sampler2D soilTex;\nuniform sampler2D rockTex;\nvarying vec3 vBlend;\nvarying vec3 vWP;\nvarying vec3 vWN;')
       .replace('#include <map_fragment>', `
         vec2 vWXZ = vWP.xz;
-        float dS = texture2D(sandTex, vWXZ * 0.35).r;
-        float dO = texture2D(soilTex, vWXZ * 0.16).r;
+        vec3 tS = texture2D(sandTex, vWXZ * 0.35).rgb;
+        vec3 tO = texture2D(soilTex, vWXZ * 0.3).rgb;
+        float dS = tS.r, dO = tO.r;
         // triplanar rock so cliff faces don't smear
         vec3 an = abs(normalize(vWN));
         an /= (an.x + an.y + an.z);
-        float dR = texture2D(rockTex, vWP.xz * 0.11).r * an.y + texture2D(rockTex, vWP.zy * 0.11).r * an.x + texture2D(rockTex, vWP.xy * 0.11).r * an.z;
+        vec3 rY = texture2D(rockTex, vWP.xz * 0.11).rgb, rX = texture2D(rockTex, vWP.zy * 0.11).rgb, rZ = texture2D(rockTex, vWP.xy * 0.11).rgb;
+        float dR = rY.r * an.y + rX.r * an.x + rZ.r * an.z;
         float dL = texture2D(soilTex, vWXZ * 0.011).r;
         float dTot = dS * vBlend.x + dO * vBlend.y + dR * vBlend.z + 0.5 * max(0.0, 1.0 - vBlend.x - vBlend.y - vBlend.z);
         diffuseColor.rgb *= (0.55 + dTot * 0.9) * (0.86 + dL * 0.28);
-      `);
+        // relief: the slope stored beside each height, turned to world space (ripples fade out in patches)
+        vec2 gG = (tS.gb - 0.5) * vBlend.x * (0.35 + dL * 1.3) + (tO.gb - 0.5) * vBlend.y * 1.5;
+        vec3 relief = vec3(gG.x, 0.0, gG.y) + vBlend.z * 2.2 * (
+          vec3(rY.g - 0.5, 0.0, rY.b - 0.5) * an.y + vec3(0.0, rX.b - 0.5, rX.g - 0.5) * an.x + vec3(rZ.g - 0.5, rZ.b - 0.5, 0.0) * an.z);
+        // sand the sea keeps wet is smooth and shines
+        float wet = vBlend.x * (1.0 - smoothstep(0.25, 0.75, vWP.y));
+        relief *= 1.0 - 0.8 * wet;
+      `)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, wet);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(relief, 0.0)).xyz * 1.1);');
   };
-  mat.customProgramCacheKey = () => 'island-terrain-v2';
+  mat.customProgramCacheKey = () => 'island-terrain-v3';
   return mat;
 }
 

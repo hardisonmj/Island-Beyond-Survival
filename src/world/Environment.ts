@@ -21,14 +21,22 @@ export class Environment {
   private stars: THREE.Points;
   private sunDir = new THREE.Vector3();
   private baseFog = 0.0022;
+  /** How bright the sky is drawn, and the blue it keeps after dark. */
+  private readonly skyGain = { value: 1 };
+  private readonly skyNight = { value: new THREE.Color() };
 
   constructor(scene: THREE.Scene) {
     this.sky.scale.setScalar(9000);
     const u = this.sky.material.uniforms;
-    u.turbidity.value = 4.5;
-    u.rayleigh.value = 1.6;
-    u.mieCoefficient.value = 0.004;
+    u.turbidity.value = 2.6;
+    u.rayleigh.value = 2.3;
+    u.mieCoefficient.value = 0.0024;
     u.mieDirectionalG.value = 0.82;
+    // The sky model is far brighter at noon than at dusk and would burn to white, and goes fully black at night.
+    const sm = this.sky.material;
+    sm.uniforms.uGain = this.skyGain;
+    sm.uniforms.uNight = this.skyNight;
+    sm.fragmentShader = 'uniform float uGain;\nuniform vec3 uNight;\n' + sm.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * uGain + uNight * ( 1.6 - 0.9 * clamp( direction.y, 0.0, 1.0 ) ), 1.0 );');
     scene.add(this.sky);
 
     this.sun.castShadow = true;
@@ -104,6 +112,9 @@ export class Environment {
     const golden = smoothstep(0.35, 0.0, Math.abs(elev)) * smoothstep(-0.15, 0.0, elev);
     const night = 1 - smoothstep(-0.2, 0.02, elev);
 
+    this.skyGain.value = 1 - 0.56 * smoothstep(0.05, 0.6, elev);
+    this.skyNight.value.setRGB(0.012, 0.022, 0.055).multiplyScalar(night);
+
     const sunCol = new THREE.Color(1, 0.97, 0.9).lerp(new THREE.Color(1, 0.55, 0.28), golden);
     this.sun.color.copy(sunCol);
     this.sun.intensity = 3.2 * day;
@@ -118,7 +129,7 @@ export class Environment {
 
     this.hemi.intensity = 0.3 + 1.0 * day;
     this.hemi.color.setRGB(0.32, 0.4, 0.62).lerp(new THREE.Color(0.75, 0.85, 1.0), day);
-    this.hemi.groundColor.setRGB(0.1, 0.11, 0.14).lerp(new THREE.Color(0.42, 0.38, 0.26), day);
+    this.hemi.groundColor.setRGB(0.1, 0.11, 0.14).lerp(new THREE.Color(0.5, 0.45, 0.32), day);
 
     const fogDay = new THREE.Color(0.73, 0.82, 0.88);
     const fogSunset = new THREE.Color(0.93, 0.68, 0.5);
