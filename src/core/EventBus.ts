@@ -8,6 +8,10 @@ export interface GameEvents {
   'toast': { text: string; kind?: 'info' | 'good' | 'warn'; ms?: number };
   'resource:collected': { kind: string; id: number };
   'water:drunk': Record<string, never>;
+  /** Someone else's footprints and smoke appear or go (day two on). */
+  'story:signs': { show: boolean };
+  /** A chapter was finished just now. */
+  'story:chapter': { done: number };
   'structure:built': { type: string };
   'player:rested': { hours: number };
   'player:died': { penalty: string };

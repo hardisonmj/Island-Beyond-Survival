@@ -34,9 +34,10 @@ export function journalEntry(id: string, mode: ModeId): { title: string; text: s
 }
 
 /** Lines said once per save, per mode. A mode without a line stays silent. */
-export type LineId = 'thirst' | 'dusk' | 'safe';
+export type LineId = 'thirst' | 'dusk' | 'safe' | 'alive';
 export const STORY_LINES: Record<LineId, Partial<Record<ModeId, string>>> = {
   thirst: { realistic: 'Your mouth is dry. Listen for running water.', family: 'Your mouth is dry. Listen for running water.' },
   dusk: { realistic: 'The light is going. You will want a roof.', family: 'Sunset soon. Time to build your shelter.' },
+  alive: { realistic: 'Someone else is alive.', family: 'Someone else is alive.' },
   safe: { family: 'You are safe by the fire.' },
 };

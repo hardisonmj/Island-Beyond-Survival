@@ -161,6 +161,8 @@ export class Game {
       if (dmg > 0) { this.survival.damage(dmg); this.bus.emit('toast', { text: `Hard landing (−${Math.round(dmg)} health)`, kind: 'warn' }); }
     };
     this.bus.on('resource:collected', () => this.player.model.playOnce('pickup')); // gather gesture (MIC-98)
+    this.bus.on('story:signs', ({ show }) => { this.footprints.mesh.visible = this.smoke.mesh.visible = show; });
+    this.bus.on('story:chapter', () => void this.save());
     this.player.onBoundary = () => this.bus.emit('toast', { text: 'Too dense to go further this way — more of the island opens in a future update.', kind: 'info' });
 
     this.applyQuality(this.quality, false);
@@ -486,7 +488,7 @@ export class Game {
     const nearFire = this.structures.nearCampfire(this.player.pos.x, this.player.pos.z, 4);
     this.survival.update(dt, this.mode, { sprinting: inp.sprinting && this.player.speed > 4.5, nearFire, swimming: this.player.swimming });
     if (this.survival.downed) this.handleDowned();
-    this.story.update({ thirst: this.survival.thirst, day: this.env.day, hour: this.env.hour, hasShelter: this.structures.count('leanto') > 0, mode: this.mode.id });
+    this.story.update({ thirst: this.survival.thirst, day: this.env.day, hour: this.env.hour, hasShelter: this.structures.count('leanto') > 0, mode: this.mode.id, printsDist: () => this.footprints.distance(this.player.pos.x, this.player.pos.z) });
 
     this.world.update(this.player.pos.x, this.player.pos.z);
     this.streamQueue.run(4);

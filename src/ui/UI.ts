@@ -41,6 +41,7 @@ function tapButton(el: HTMLElement, fn: () => void): void {
 }
 
 const OBJECTIVES = [
+  { id: 'prints', text: 'Follow the footprints', done: (g: Game) => !g.story.signs || g.journal.has('footprints') },
   { id: 'gather', text: 'Gather sticks, palm fronds and vine fiber', done: (g: Game) => g.inventory.count('stick') + g.inventory.count('frond') + g.inventory.count('fiber') >= 6 || g.stats.crafted > 0 || g.structures.count() > 0 },
   { id: 'water', text: 'Find fresh water: walk west along the beach', done: (g: Game) => g.journal.has('water') },
   { id: 'rope', text: 'Craft cordage from vine fiber (Bag → Craft)', done: (g: Game) => g.inventory.count('rope') > 0 || g.structures.count('leanto') > 0 },
