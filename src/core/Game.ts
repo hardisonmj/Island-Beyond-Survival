@@ -531,7 +531,7 @@ export class Game {
     const p = this.player.pos;
     const inland = shoreZ(p.x) - p.z;
     const canopy = Math.min(1, Math.max(0, (inland - 70) / 90));
-    const eyes = EXPOSURE * (1 + (NIGHT_EYES - 1) * canopy * Math.max(0, 1 - this.env.daylight * 2));
+    const eyes = EXPOSURE * (1 + (NIGHT_EYES - 1) * canopy * (1 - this.env.daylight));
     this.renderer.toneMappingExposure += (eyes - this.renderer.toneMappingExposure) * (1 - Math.exp(-dt * 1.5));
     this.audio.update(this.time, {
       shoreDist: Math.abs(inland),
