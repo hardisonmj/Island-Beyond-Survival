@@ -1,10 +1,10 @@
-// Signs of someone else (docs/STORYBOARD.md, scene 1.6). C1-08: a line of bare footprints on the beach east of camp.
-// The route is authored in WorldData (FOOTPRINTS). Hidden until the story shows it (C1-10).
+// Signs of someone else (docs/STORYBOARD.md, scene 1.6): bare footprints on the beach east of camp (C1-08)
+// and a thin column of smoke beyond the headland (C1-09). Both places are authored in WorldData. Hidden until the story shows it (C1-10).
 
 import * as THREE from 'three';
 import { World } from './World';
 import { smoothPath } from './Heightfield';
-import { FOOTPRINTS } from './WorldData';
+import { FOOTPRINTS, SMOKE } from './WorldData';
 import { mulberry32 } from '../util/noise';
 
 const STEP = 0.72, WIDTH = 0.17, LENGTH = 0.36; // metres; a touch larger than life so they read on a phone
@@ -74,5 +74,64 @@ export class FootprintTrail {
     let best = Infinity;
     for (const [px, pz] of this.path) best = Math.min(best, Math.hypot(px - x, pz - z));
     return best;
+  }
+}
+
+const SMOKE_VERT = /* glsl */`
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  // stands upright and turns to face the viewer
+  vec4 base = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vec2 away = cameraPosition.xz - base.xz;
+  float dist = max(length(away), 0.01);
+  // oversized so it can be seen from camp 830 m off; shrinks to a campfire's thread as you come close
+  float k = clamp(dist / 700.0, 0.08, 1.0);
+  base.xz += vec2(away.y, -away.x) / dist * position.x * k;
+  base.y += position.y * k;
+  gl_Position = projectionMatrix * viewMatrix * base;
+}`;
+const SMOKE_FRAG = /* glsl */`
+uniform float uTime; uniform vec3 uColor; uniform float uStrength;
+varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float h = vUv.y;
+  // a thin thread that widens, wavers and leans away on the breeze as it climbs
+  float mid = 0.3 + 0.34 * h * h + (noise(vec2(h * 5.0 - uTime * 0.10, 3.0)) - 0.5) * 0.16 * h;
+  float width = 0.04 + 0.15 * h;
+  float body = exp(-pow((vUv.x - mid) / width, 2.0));
+  float puff = 0.7 + 0.9 * noise(vec2(vUv.x * 9.0, h * 14.0 - uTime * 0.35));
+  float a = body * puff * smoothstep(0.0, 0.06, h) * pow(1.0 - h, 0.85) * uStrength;
+  gl_FragColor = vec4(uColor, clamp(a, 0.0, 0.9));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** C1-09: a thin column of smoke beyond the headland. One card, so it is visible from camp although its sector is not loaded. */
+export class DistantSmoke {
+  readonly mesh: THREE.Mesh;
+  private readonly u = { uTime: { value: 0 }, uColor: { value: new THREE.Color() }, uStrength: { value: 0 } };
+
+  constructor(world: World) {
+    const { x, z, height, width } = SMOKE;
+    const g = new THREE.PlaneGeometry(width, height);
+    g.translate(0, height / 2, 0);
+    const m = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+    this.mesh = new THREE.Mesh(g, m);
+    this.mesh.name = 'smoke';
+    this.mesh.position.set(x, world.height(x, z), z);
+    this.mesh.frustumCulled = false; // the shader turns the card, so its bounds are not the mesh's
+    this.mesh.visible = false;
+  }
+
+  /** `daylight` 0..1: grey-white by day, a faint dark smudge at night. Takes a little of the haze's colour. */
+  update(time: number, daylight: number, haze: THREE.Color): void {
+    if (!this.mesh.visible) return;
+    this.u.uTime.value = time;
+    this.u.uColor.value.setRGB(0.2, 0.21, 0.235).multiplyScalar(0.12 + 0.88 * daylight).lerp(haze, 0.12);
+    this.u.uStrength.value = 0.35 + 0.65 * daylight;
   }
 }

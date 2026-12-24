@@ -76,6 +76,7 @@ Local coordinates (origin at sector centre, world (−1888, 1512)). Sector spans
 | Outer reef | crest ≈ 205 m offshore | Breakers; drop-off beyond |
 | Northern foothills | rise from z −60 to 58 m at z −540 | Toward Mount Tamarau (visible on the skyline) |
 | **Footprints** (story 1.6) | `FOOTPRINTS` points, (60, 30) → (262, 32) | Someone's bare prints along the beach above the tide line, then inland to the foot of the headland slope. Shown from day two (C1-10). No geography change |
+| **Smoke beyond the headland** (story 1.6) | `SMOKE` (800, 120), in Palm Crescent | Where Rosa's fire burns. Seen from camp; shown from day two (C1-10). There is no camp there yet (chapter 2) |
 | **The Old Fig** | (−40, −260) | First giant tree; clearing r 16 m |
 
 **Biome bands** (distance inland from the waterline): wet sand 0–9 m · white sand to 42 m · palm fringe/grass 42–95 m · rainforest beyond ~95 m (dense from 150 m). Creek banks carry ferns; the headland top is grass, palms and rocks.

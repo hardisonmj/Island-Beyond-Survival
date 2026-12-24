@@ -12,7 +12,7 @@ import { Environment, DAY_LENGTH_MINUTES } from '../world/Environment';
 import { Vegetation } from '../world/Vegetation';
 import { Colliders } from '../world/Colliders';
 import { buildProps } from '../world/Props';
-import { FootprintTrail } from '../world/Trail';
+import { FootprintTrail, DistantSmoke } from '../world/Trail';
 import { SPAWN, SECTORS } from '../world/WorldData';
 import { SliceQueue } from '../util/SliceQueue';
 import { PlayerController } from '../player/PlayerController';
@@ -52,6 +52,7 @@ export class Game {
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
   readonly footprints: FootprintTrail;
+  readonly smoke: DistantSmoke;
   readonly resources: ResourceNodes;
   readonly structures: Structures;
   readonly player: PlayerController;
@@ -115,7 +116,8 @@ export class Game {
     this.scene.add(this.vegetation.group);
     this.scene.add(buildProps(this.world, this.colliders));
     this.footprints = new FootprintTrail(this.world);
-    this.scene.add(this.footprints.mesh);
+    this.smoke = new DistantSmoke(this.world);
+    this.scene.add(this.footprints.mesh, this.smoke.mesh);
     onProgress(0.8, 'Washing up supplies');
     this.resources = new ResourceNodes(this.world);
     this.scene.add(this.resources.group);
@@ -531,6 +533,7 @@ export class Game {
     this.vegetation.update(this.player.pos, this.camera.position, viewDist, this.time);
     this.terrain.cull(this.camera.position, viewDist);
     this.structures.update(this.time, this.env.daylight);
+    this.smoke.update(this.time, this.env.daylight, this.env.fog.color);
     this.ocean.update(this.time, this.camera.position, this.env.lighting);
     if (this.cam.underwater.active) {
       this.baseFogColor.copy(this.env.fog.color);
