@@ -64,6 +64,9 @@ export const FOOTPRINTS: ReadonlyArray<[number, number]> = [
   [60, 30], [85, 34], [110, 40], [135, 47], [160, 53], [185, 63], [205, 74], [222, 76], [238, 66], [250, 50], [262, 32],
 ];
 
+/** Where someone's fire burns in Palm Crescent (game coordinates), and the size of its smoke column in metres (scene 1.6). */
+export const SMOKE = { x: 800, z: 120, height: 300, width: 190 };
+
 /** Heart of Elder Grove (game coordinates): a glade kept free of undergrowth, ringed by the great trees. */
 const GROVE_HEART = { x: 60, z: -1064 };
 

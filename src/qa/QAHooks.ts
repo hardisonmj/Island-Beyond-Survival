@@ -88,7 +88,9 @@ export function installQA(game: Game, ui: UI): void {
       bounds: game.world.playBounds(),
       chunks: game.terrain.chunks.length,
     }),
-    scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); if (name === 'prints') api.prints(true); },
+    scene: (name: string) => { const s = SCENES[name]; if (!s) throw new Error('unknown scene ' + name); api.teleport(s.x, s.z, s.yaw); if (name === 'prints') { api.prints(true); api.smoke(true); } },
+    /** Shows or hides the distant smoke. */
+    smoke: (show?: boolean) => { if (show !== undefined) game.smoke.mesh.visible = show; return game.smoke.mesh.visible; },
     /** Shows or hides the footprint trail and reports it (stand-in for the C1-10 trigger). */
     prints: (show?: boolean) => { const t = game.footprints; if (show !== undefined) t.mesh.visible = show; return { visible: t.mesh.visible, count: t.count, distance: t.distance(game.player.pos.x, game.player.pos.z) }; },
     scenes: () => Object.keys(SCENES),
