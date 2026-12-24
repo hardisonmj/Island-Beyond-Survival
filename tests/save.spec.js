@@ -62,6 +62,8 @@ test('a v1 save from before world coordinates loads in the right place, and the 
   expect(Math.hypot(s.pos.x - 1100, s.pos.z - 100), 'same place').toBeLessThan(1);
   expect(s.inventory.stick).toBe(4);
   expect(s.journal, 'an older save has no journal: both start empty').toEqual({ entries: [], found: [] });
+  expect(s.story, 'an older save has no story: chapter 1 still open, and only the thirst line has just been said').toEqual({ seen: ['thirst'], chapter: 0 });
+  expect(await qa(page, 'prints').then((t) => t.visible), 'it is day two, so the footprints are out').toBe(true);
   expect(s.structures.length).toBe(1);
   expect(Math.hypot(s.structures[0].x - 1090, s.structures[0].z - 100), 'campfire still where it was').toBeLessThan(0.5);
   expect(await qa(page, 'sectors').then((r) => r.loaded), 'Palm Crescent streamed in around the saved spot').toContain('palm-crescent');

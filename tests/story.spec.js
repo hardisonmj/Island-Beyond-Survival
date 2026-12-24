@@ -164,3 +164,50 @@ test('water, roof and fire: each line and journal entry comes once per save, wit
   expect(after.story.seen.sort()).toEqual(['dusk', 'safe', 'thirst']);
   expect(after.journal.entries).toEqual(['water', 'roof', 'fire']);
 });
+
+test('chapter 1 ends: the second dawn brings the prints and smoke, reaching them is saved (MIC-149)', async ({ page }, info) => {
+  await openGame(page, 'autostart&mode=family');
+  const signs = async () => [(await qa(page, 'prints')).visible, await qa(page, 'smoke')];
+  // day one: standing on the route finds nothing
+  await qa(page, 'teleport', 85, 34, -1.6);
+  await qa(page, 'hour', 23.9);
+  await waitGame(page, 0.5);
+  expect(await signs()).toEqual([false, false]);
+  expect((await state(page)).story.chapter).toBe(0);
+
+  // awake past midnight: nothing until dawn, then both signs, and Family mode points the way
+  await qa(page, 'teleport', -34, 22, 0);
+  await qa(page, 'hour', 23.995);
+  await page.waitForFunction(() => __qa.state().day === 2);
+  await waitGame(page, 0.3);
+  expect(await signs()).toEqual([false, false]);
+  await qa(page, 'hour', 6);
+  await waitGame(page, 0.3);
+  expect(await signs()).toEqual([true, true]);
+  expect((await state(page)).story.chapter, 'seen from camp is not found').toBe(0);
+  await expect(page.locator('.objective')).toContainText('Follow the footprints');
+
+  // walk onto them
+  await qa(page, 'teleport', 85, 34, -1.6);
+  await waitGame(page, 0.4);
+  const s = await state(page);
+  expect(s.journal.entries).toEqual(['footprints']);
+  expect(s.story).toEqual({ seen: ['alive'], chapter: 1 });
+  await expect(page.locator('.toast', { hasText: 'Someone else is alive.' })).toBeVisible();
+  await expect(page.locator('.objective')).not.toContainText('footprints');
+  await shot(page, info, 'found');
+
+  // saved without being asked, and still there after Continue
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('ibs_save_slot1') || '{}').story?.chapter === 1);
+  await page.goto('/index.html?qa');
+  await page.getByText('Continue').click({ timeout: 90_000 });
+  await page.waitForFunction(() => __qa.state().running);
+  await waitGame(page, 0.5);
+  expect((await state(page)).story).toEqual({ seen: ['alive'], chapter: 1 });
+  expect(await signs()).toEqual([true, true]);
+  // New Game starts the chapter over
+  await page.evaluate(() => { __qa.start(); });
+  await waitGame(page, 0.3);
+  expect((await state(page)).story).toEqual({ seen: [], chapter: 0 });
+  expect(await signs()).toEqual([false, false]);
+});

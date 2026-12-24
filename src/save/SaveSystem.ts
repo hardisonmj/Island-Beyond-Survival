@@ -50,7 +50,7 @@ export interface SaveData {
   stats: { collected: number; crafted: number; built: number };
   /** Added after v2 shipped, so optional: a save without it loads with an empty journal and Roll (no version bump). */
   journal?: JournalSave;
-  /** Which story lines have been said. Optional like `journal`: a save without it starts with none said (no version bump). */
+  /** Which story lines have been said, and chapters finished. Optional like `journal`: a save without it starts with none said (no version bump). */
   story?: StorySave;
 }
 
