@@ -43,6 +43,17 @@ test('birds sing by day under the canopy; insects and crickets take over at nigh
   expect((await audio(page)).layers.insects).toBeGreaterThan(0.03);
 });
 
+test('the storm sounds: beds, thunder, timber, the reef and the plunge, then silence (MIC-138)', async ({ page }) => {
+  await openGame(page);
+  const storm = () => page.evaluate(() => __qa.storm());
+  expect((await storm()).on).toBe(false);
+  await page.evaluate(() => { __qa.storm('start'); __qa.storm('thunder'); __qa.storm('crash'); __qa.storm('plunge'); });
+  expect(await storm()).toMatchObject({ on: true, thunder: 1, crash: 1, plunge: 1 });
+  await expect.poll(async () => (await page.evaluate(() => __qa.storm('update'))).creaks, { timeout: 15_000 }).toBeGreaterThan(0);
+  await page.evaluate(() => __qa.storm('stop'));
+  expect((await storm()).on).toBe(false);
+});
+
 test('the creek babbles only near the creek', async ({ page }) => {
   await openGame(page);
   await qa(page, 'teleport', -127.28, -59.63, 0);
