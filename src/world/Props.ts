@@ -2,6 +2,7 @@
 // These are blockout-quality placeholders (tracked in ASSET_INVENTORY.md) awaiting authored models.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { World } from './World';
 import { Colliders } from './Colliders';
 import { LANDMARKS } from './WorldData';
@@ -62,19 +63,43 @@ export function buildProps(world: World, colliders: Colliders): THREE.Group {
   hull.quadraticCurveTo(-4.6, -8, 0, -14);
   const hullGeo = new THREE.ExtrudeGeometry(hull, { depth: 6, bevelEnabled: false, curveSegments: 10 });
   hullGeo.rotateX(-Math.PI / 2);
-  const hullMesh = new THREE.Mesh(hullGeo, new THREE.MeshLambertMaterial({ map: woodTexture(), color: 0x4a3a2c, side: THREE.DoubleSide }));
+  const huv = hullGeo.getAttribute('uv') as THREE.BufferAttribute; // extrusion maps 1 repeat per metre: too busy to read as planks
+  for (let i = 0; i < huv.count; i++) huv.setXY(i, huv.getX(i) * 0.12, huv.getY(i) * 0.4);
+  const hullMesh = new THREE.Mesh(hullGeo, new THREE.MeshLambertMaterial({ map: woodTexture(), color: 0xa08a6c, side: THREE.DoubleSide }));
   hullMesh.castShadow = true;
   const ship = new THREE.Group();
+  ship.name = 'meridian';
   ship.add(hullMesh);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 13, 8), darkWood);
-  mast.position.set(0, 8, -3);
-  mast.rotation.z = 0.12;
-  mast.castShadow = true;
-  ship.add(mast);
-  const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8, 6), darkWood);
-  yard.position.set(0.8, 12, -3);
-  yard.rotation.z = Math.PI / 2 - 0.5;
-  ship.add(yard);
+  // Spars and rigging in one mesh: the leaning mainmast with its yard, a snapped foremast, bowsprit, rail and shrouds.
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const spar = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1 = r0, sides = 6): THREE.BufferGeometry => {
+    const g2 = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), sides);
+    g2.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()));
+    return g2.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+  };
+  const top = V(-0.8, 15.5, -3), yardL = V(-4.2, 10.4, -3.2), yardR = V(4.4, 13.2, -3.2);
+  const rig = [
+    spar(V(0.8, 1.5, -3), top, 0.32, 0.2, 8), spar(yardL, yardR, 0.13),
+    spar(V(0, 4, 5), V(0.4, 9.2, 5.5), 0.3, 0.22, 8), spar(V(0.4, 9, 5.5), V(4.6, 6.1, 7.4), 0.2, 0.12), // the snapped foremast hangs by its rigging
+    spar(V(0, 6, -12), V(0, 9.4, -19), 0.2, 0.09), spar(V(0, 9.2, -18.6), top, 0.035, 0.035, 3),
+  ];
+  for (const s of [-1, 1]) {
+    for (const z of [-5, -3.6, -2.2]) rig.push(spar(V(s * 4.2, 6, z + 1), V(-0.6, 13.6, -3), 0.035, 0.035, 3)); // shrouds
+    rig.push(spar(V(s * 4.4, 7, -5), V(s * 4.3, 7, 5), 0.07, 0.07, 4));
+    for (let z = -5; z <= 5; z += 2) rig.push(spar(V(s * 4.35, 5.9, z), V(s * 4.35, 7, z), 0.06, 0.06, 4));
+  }
+  const spars = new THREE.Mesh(mergeGeometries(rig), darkWood);
+  spars.castShadow = true;
+  ship.add(spars);
+  // what is left of the mainsail, torn at the foot
+  const cloth = new THREE.PlaneGeometry(1, 1, 10, 7), cp = cloth.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < cp.count; i++) {
+    const u = cp.getX(i) + 0.5, v = 0.5 - cp.getY(i); // u along the yard, v down from it
+    const drop = v * (5.2 - 2.6 * Math.abs(Math.sin(u * 9.4)) - 1.8 * u);
+    cp.setXYZ(i, THREE.MathUtils.lerp(yardL.x, yardR.x, 0.06 + u * 0.8), THREE.MathUtils.lerp(yardL.y, yardR.y, 0.06 + u * 0.8) - drop, -3.3 - Math.sin(v * 2.6) * (0.5 + 0.4 * Math.sin(u * 7)));
+  }
+  cloth.computeVertexNormals();
+  ship.add(new THREE.Mesh(cloth, sail.material));
   ship.position.set(wreck.x, -2.6, wreck.z);
   ship.rotation.set(0.05, 0.9, 0.22);
   g.add(ship);
