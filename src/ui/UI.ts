@@ -3,6 +3,7 @@
 
 import type { Game } from '../core/Game';
 import { itemIcon } from './Icons';
+import { MapView } from './MapView';
 import { ITEMS, RECIPES, type ItemId } from '../config/Items';
 import { MODES, type ModeId } from '../config/GameModes';
 import { ROLL, journalEntry } from '../config/Story';
@@ -71,12 +72,14 @@ export class UI {
   private fade!: HTMLElement;
   private underwater!: HTMLElement;
   private modal: HTMLElement | null = null;
+  readonly map: MapView;
   private crouchToggle = false;
   private rested = false;
   private savedExists = false;
 
   constructor(private game: Game, root: HTMLElement) {
     this.root = root;
+    this.map = new MapView(game);
     this.buildHUD();
     this.bindEvents();
   }
@@ -194,7 +197,11 @@ export class UI {
     const pause = h('button', 'icon-btn', '❚❚');
     pause.title = 'Pause (Esc)';
     tapButton(pause, () => this.showPause());
-    top.append(this.clock, this.viewBtn, pause);
+    const map = h('button', 'icon-btn map-btn', '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>');
+    map.title = 'Map (M)';
+    map.setAttribute('aria-label', 'Map');
+    tapButton(map, () => this.showMap());
+    top.append(this.clock, this.viewBtn, map, pause);
     hud.appendChild(top);
 
     this.crosshair = h('div', 'crosshair');
@@ -265,6 +272,7 @@ export class UI {
     const inp = g.input;
     if (inp.consume('pause')) { if (this.modal) this.closeModal(); else if (g.running) this.showPause(); }
     if (inp.consume('inventory') && g.running) { if (this.modal) this.closeModal(); else this.showInventory(); }
+    if (inp.consume('map') && g.running) { if (this.map.isOpen) this.closeModal(); else if (!this.modal) this.showMap(); }
     if (!g.running) return;
 
     const s = g.survival;
@@ -431,6 +439,24 @@ export class UI {
     for (const e of entries) body.appendChild(h('div', 'entry', `<b>${e.title}</b><p>${e.text}</p>`));
   }
 
+  /** The map of where you have been. Drag to move it, pinch or + / − to zoom. */
+  showMap(): void {
+    const body = this.openModal('Map', true);
+    body.parentElement!.classList.add('map');
+    const view = document.createElement('canvas');
+    view.setAttribute('role', 'img');
+    view.setAttribute('aria-label', 'Map of the places you have explored');
+    const tools = h('div', 'map-tools');
+    for (const [label, name, fn] of [['+', 'Zoom in', () => this.map.zoom(1.5)], ['−', 'Zoom out', () => this.map.zoom(1 / 1.5)], ['Me', 'Centre on me', () => this.map.centre()]] as const) {
+      const b = h('button', 'icon-btn', label);
+      b.setAttribute('aria-label', name);
+      tapButton(b, fn);
+      tools.appendChild(b);
+    }
+    body.append(view, tools);
+    this.map.open(view);
+  }
+
   showPause(): void {
     const g = this.game;
     const body = this.openModal('Paused');
@@ -486,9 +512,9 @@ export class UI {
     body.innerHTML += `
       <p><b>You washed up on the Wreck Coast.</b> Gather what the sea and jungle offer, craft a shelter, and survive your first nights.</p>
       <h4>Phone</h4>
-      <ul><li>Left thumb: move (push to the edge to run)</li><li>Right thumb: look · pinch to zoom in third person</li><li>✋ pick up / use · 💧 drink when it appears beside ✋ · ⤒ jump · » run · ⌄ crouch · 🎒 bag</li><li>3P/1P button switches view any time</li></ul>
+      <ul><li>Left thumb: move (push to the edge to run)</li><li>Right thumb: look · pinch to zoom in third person</li><li>✋ pick up / use · 💧 drink when it appears beside ✋ · ⤒ jump · » run · ⌄ crouch · 🎒 bag</li><li>The map button fills in as you explore · 3P/1P switches view any time</li></ul>
       <h4>Keyboard & mouse</h4>
-      <ul><li>WASD move · Shift run · C crouch · Space jump</li><li>Click to capture the mouse · wheel zooms</li><li>E pick up / use · G second action (e.g. drink) · V switch view · I bag · Esc pause</li></ul>
+      <ul><li>WASD move · Shift run · C crouch · Space jump</li><li>Click to capture the mouse · wheel zooms</li><li>E pick up / use · G second action (e.g. drink) · V switch view · I bag · M map · Esc pause</li></ul>
       <h4>Surviving</h4>
       <ul><li>Coconuts restore food and water. Drink from Kahu Creek, never the sea.</li><li>Cordage comes from vine fiber in the jungle.</li><li>Rest in your shelter to recover energy; at night you sleep until dawn.</li></ul>`;
   }

@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { openGame, state, waitGame, shot, expect } from './game.js';
+import { openGame, qa, state, waitGame, shot, expect } from './game.js';
 
 test('touch controls are visible and the joystick moves the player', async ({ page }, info) => {
   await openGame(page);
@@ -93,4 +93,58 @@ test('bag, craft and journal screens: SVG icons (MIC-102), the Roll and entries 
   await page.locator('.modal-head .icon-btn').tap();
   await expect(page.locator('.modal')).toHaveCount(0);
   expect((await state(page)).paused).toBe(false);
+});
+
+test('map: a tap opens it, it fills in as you explore, drag, pinch and buttons work, Family sees further (MIC-176)', async ({ page }, info) => {
+  await openGame(page);
+  await waitGame(page, 0.3);
+  const map = () => qa(page, 'map');
+  const drawn = () => page.waitForFunction(() => __qa.map().painting === 0);
+  await page.locator('.map-btn').tap();
+  await expect(page.locator('.modal.map canvas')).toBeVisible();
+  expect((await state(page)).paused, 'the game waits while you read').toBe(true);
+  await drawn();
+  const first = await map(), me = (await state(page)).pos;
+  expect(first.names, 'only camp and the wreck are known at the start').toEqual(['Crash Camp', 'Wreck of the Meridian']);
+  expect(Math.hypot(first.x - me.x, first.z - me.z), 'centred on the player').toBeLessThan(1);
+  await shot(page, info, 'map-start');
+
+  // one finger drags the paper with it, two fingers pinch
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', [200, 400]);
+  await touch('touchMove', [140, 400]);
+  await touch('touchEnd');
+  await expect.poll(async () => (await map()).x, { message: 'dragging left looks further east' }).toBeCloseTo(first.x + 60 / first.scale, 0);
+  await touch('touchStart', [170, 400], [230, 400]);
+  await touch('touchMove', [140, 400], [260, 400]);
+  await touch('touchEnd');
+  await expect.poll(async () => (await map()).scale, { message: 'fingers twice as far apart, twice the size' }).toBeCloseTo(first.scale * 2, 1);
+  await page.getByLabel('Zoom out').tap();
+  expect((await map()).scale).toBeLessThan(first.scale * 1.5);
+  await page.getByLabel('Centre on me').tap();
+  expect(Math.abs((await map()).x - me.x)).toBeLessThan(1);
+  await page.locator('.modal-head .icon-btn').tap();
+  await expect(page.locator('.modal.map')).toHaveCount(0);
+  expect((await state(page)).paused).toBe(false);
+
+  // reaching a place draws it and names it
+  await qa(page, 'scene', 'fig');
+  await waitGame(page, 0.3);
+  await page.keyboard.press('m');
+  await expect(page.locator('.modal.map')).toBeVisible();
+  await drawn();
+  await expect.poll(async () => (await map()).names).toContain('The Old Fig');
+  expect((await map()).names).not.toContain('Turtle Lagoon');
+  expect((await map()).explored).toBeGreaterThan(first.explored);
+  await shot(page, info, 'map-fig');
+  await page.keyboard.press('m');
+  await expect(page.locator('.modal.map')).toHaveCount(0);
+
+  // a new Family game starts blank again but sees further
+  await qa(page, 'start', 'family');
+  await waitGame(page, 0.3);
+  const family = (await map()).explored;
+  expect(family).toBeGreaterThan(first.explored);
+  expect(family).toBeLessThan(100);
 });

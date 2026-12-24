@@ -138,6 +138,8 @@ export function installQA(game: Game, ui: UI): void {
     survival: (s: Partial<{ health: number; hunger: number; thirst: number; energy: number }>) => Object.assign(game.survival, s),
     /** Writes a journal entry and/or ticks a Roll number (without the note a real trigger shows). */
     journal: (entry?: string, found?: number) => { if (entry) game.journal.add(entry); if (found) game.journal.find(found); },
+    /** The map: whether it is open, where it looks, the names on it and how many cells are explored. */
+    map: () => ({ ...ui.map.status, explored: game.explored.count() }),
     closePopups: () => ui.closeModal(),
     /** Soundscape state: layer levels and how many birds, crickets and footsteps (by surface) have played. */
     audio: () => game.audio.stats(),
