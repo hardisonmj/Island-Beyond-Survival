@@ -483,8 +483,9 @@ export class Game {
       if (this.prologue.done) this.endPrologue();
     } else if (this.running && !this.paused) this.step(dt);
     else this.idleCamera(dt);
-    this.render(dt);
+    // before drawing: a new pixel ratio clears the canvas, so changing it afterwards would show one empty frame
     if (this.running && !this.paused) this.adapt(rawDt);
+    this.render(dt);
   };
 
   private step(dt: number): void {
