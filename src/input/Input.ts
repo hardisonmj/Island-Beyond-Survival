@@ -1,7 +1,7 @@
 // Unified input. Keyboard/mouse and touch both write into one InputState; gameplay only reads that.
 // Camera look on touch is independent of the perspective system (directive §1A).
 
-export type Action = 'jump' | 'interact' | 'interact2' | 'view' | 'inventory' | 'pause' | 'rotate' | 'place' | 'cancel' | 'use';
+export type Action = 'jump' | 'interact' | 'interact2' | 'view' | 'inventory' | 'map' | 'pause' | 'rotate' | 'place' | 'cancel' | 'use';
 
 export interface InputSettings { lookSensitivity: number; invertY: boolean }
 
@@ -64,12 +64,13 @@ export class Input {
     if (down) this.keys.add(k); else this.keys.delete(k);
     if (down) {
       if (k === 'Escape') this.press('pause');
-      if (this.blocked && k !== 'KeyI' && k !== 'Tab') return;
+      if (this.blocked && k !== 'KeyI' && k !== 'Tab' && k !== 'KeyM') return;
       if (k === 'Space') this.press('jump');
       if (k === 'KeyE') this.press('interact');
       if (k === 'KeyG') this.press('interact2');
       if (k === 'KeyV') this.press('view');
       if (k === 'KeyI' || k === 'Tab') { this.press('inventory'); e.preventDefault(); }
+      if (k === 'KeyM') this.press('map');
       if (k === 'KeyR') this.press('rotate');
       if (k === 'Enter' || k === 'KeyF') this.press('place');
       if (k === 'KeyQ') this.press('cancel');

@@ -29,6 +29,8 @@ export interface ModeConfig {
   deathPenalty: 'lose-half-resources' | 'none';
   /** contextual hints and the objective tracker */
   guidance: boolean;
+  /** how far around the player the map fills in (m) */
+  mapReveal: number;
   /** 0 (harmless) … 1 (full threat); wildlife reads this in Phase 5 */
   wildlifeAggression: number;
   /** how graphic injuries look (Phase 3 injuries system) */
@@ -53,6 +55,7 @@ export const MODES: Record<ModeId, ModeConfig> = {
     resourceRespawnSec: 600,
     deathPenalty: 'lose-half-resources',
     guidance: false,
+    mapReveal: 90,
     wildlifeAggression: 1,
     injuryPresentation: 'realistic',
   },
@@ -73,6 +76,7 @@ export const MODES: Record<ModeId, ModeConfig> = {
     resourceRespawnSec: 180,
     deathPenalty: 'none',
     guidance: true,
+    mapReveal: 150,
     wildlifeAggression: 0.15,
     injuryPresentation: 'gentle',
   },
