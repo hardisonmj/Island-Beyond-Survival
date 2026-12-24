@@ -5,8 +5,8 @@
 | 1 | Mid-range phones are pixel-bound (≈45 fps on a Moto G71 at Medium) | Low | Performance | Above the 30 fps target. Next lever: adaptive pixel ratio and cheaper leaf shading (see PERFORMANCE_REPORT) |
 | 3 | Player character is a real model now but **not yet verified on a real iPhone**; outfit is baked into the skin texture (no separate clothing meshes) | Low | Character | CHAR-001 |
 | 5 | Tree detail swaps (full ↔ lite at the near radius, lite ↔ impostor at the mid radius) can show a small pop | Low | Performance | Cross-fade later |
-| 17 | Realism pass 1 adds per-pixel work on ground, leaves, creek and boulders; frame rate on real phones not measured | Medium | Performance | MIC-172. Check before merging |
-| 18 | The forest floor is still bare between plants; crates, sail, wreck and lean-to are still simple shapes | Medium | World | Next realism pass |
+| 17 | Realism passes 1 and 2 add per-pixel work on ground, leaves, creek and boulders; frame rate on real phones not measured | Medium | Performance | MIC-172, MIC-177. Check the jungle before merging |
+| 18 | The lean-to is still simple shapes, and the wreck has no interior | Low | World | MIC-177 did the forest floor, camp and hull |
 | 6 | Anti-aliasing change needs a reload | Low | Architect | WebGL context limitation; the game says so |
 | 7 | Mouse capture needs a click first on desktop | Low | UI-UX | Browser rule |
 | 8 | ~~Main-thread world baking~~ | — | — | Fixed: baking runs in a worker (PR 1) |

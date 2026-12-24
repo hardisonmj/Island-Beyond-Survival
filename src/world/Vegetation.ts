@@ -21,7 +21,7 @@ import { Colliders } from './Colliders';
 import { mulberry32, smoothstep } from '../util/noise';
 import * as Geo from './VegetationGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rockDetail, palmFrondTexture, leafClusterTexture, fernTexture, grassTexture, barkTexture } from './Textures';
+import { rockDetail, palmFrondTexture, leafClusterTexture, fernTexture, grassTexture, barkTexture, litterTexture } from './Textures';
 
 const CELL = 256;
 const NCELL = SECTOR.size / CELL;
@@ -102,7 +102,7 @@ function windify<T extends THREE.Material>(mat: T, strength: number, pivotY = 0,
 interface Part { geo: THREE.BufferGeometry; mat: THREE.Material; shadow: boolean }
 interface Spec { id: string; full: Part[]; lite?: Part[]; far?: Part[]; colliderR: number; colliderH: number; small: boolean; alwaysKeep: boolean }
 interface ImpostorJob { rt: THREE.WebGLRenderTarget; parts: Part[]; halfW: number; y0: number; y1: number }
-interface Placement { x: number; y: number; z: number; rot: number; s: number; rank: number; cell: number; idx: number; sv: SectorVeg }
+interface Placement { x: number; y: number; z: number; rot: number; s: number; /** the ground's normal, for what lies flat on it; worked out when first drawn */ up?: THREE.Vector3; rank: number; cell: number; idx: number; sv: SectorVeg }
 type Rule = (x: number, z: number, h: number, inland: number, slope: number, creek: number) => number;
 interface ScatterRule { spec: string; spacing: number; seed: number; rule: Rule; scale?: [number, number]; sink?: number }
 /** Everything that grows in one sector: placements, the lite cells that draw them far away, and what to free on unload. */
@@ -120,11 +120,12 @@ interface SectorVeg {
 interface CellBatch { center: THREE.Vector3; meshes: { mesh: THREE.InstancedMesh; spec: string }[] }
 interface Pool { spec: Spec; meshes: THREE.InstancedMesh[]; capacity: number }
 
-const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tilt = new THREE.Quaternion();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function compose(p: Placement, out: THREE.Matrix4): THREE.Matrix4 {
   q4.setFromAxisAngle(UP, p.rot);
+  if (p.up) q4.premultiply(tilt.setFromUnitVectors(UP, p.up));
   s3.setScalar(p.s);
   p3.set(p.x, p.y, p.z);
   return out.compose(p3, q4, s3);
@@ -186,6 +187,8 @@ export class Vegetation {
     add('rock', [{ geo: rock, mat: rockMat, shadow: true }], 0.9, 1.2, [{ geo: rock, mat: rockMat, shadow: false }], false, true);
     add('bush', [{ geo: Geo.bushGeometry(5).leaves!, mat: bush, shadow: false }], 0, 0, undefined, true);
     add('fern', [{ geo: Geo.fernGeometry(6).leaves!, mat: fern, shadow: false }], 0, 0, undefined, true);
+    const floor = Geo.floorGeometry(8);
+    add('floor', [{ geo: floor.litter, mat: this.leafMat(litterTexture(), 0), shadow: false }, { geo: floor.sprouts, mat: bush, shadow: false }], 0, 0, undefined, true);
     add('grass', [{ geo: Geo.grassGeometry().leaves!, mat: grass, shadow: false }], 0, 0, undefined, true);
   }
 
@@ -246,6 +249,11 @@ export class Vegetation {
     renderer.shadowMap.enabled = prevShadow;
   }
 
+  private groundUp(x: number, z: number): THREE.Vector3 {
+    const w = this.world;
+    return new THREE.Vector3(w.height(x - 1, z) - w.height(x + 1, z), 2, w.height(x, z - 1) - w.height(x, z + 1)).normalize();
+  }
+
   private cleared(x: number, z: number): boolean {
     for (const c of CLEARINGS) if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true;
     return false;
@@ -292,6 +300,7 @@ export class Vegetation {
         { spec: 'giant', spacing: 110, seed: 5 + k, scale: [0.9, 1.1], rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.5 ? 0 : inland > 260 ? 0.3 : 0 },
         { spec: 'bush', spacing: 6, seed: 6 + k, scale: [0.7, 1.4], rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.9 ? 0 : inland < 30 ? 0.05 : inland < 100 ? 0.4 : 0.55 },
         { spec: 'fern', spacing: 4.5, seed: 7 + k, scale: [0.7, 1.5], sink: 0.05, rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 1 ? 0 : inland > 105 ? 0.5 : 0 },
+        { spec: 'floor', spacing: 3.2, seed: 10 + k, scale: [0.8, 1.35], sink: 0, rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.8 || creek < 4 ? 0 : smoothstep(100, 170, inland) * 0.8 },
         // dune grass along the whole beach, thicker behind the palms
         { spec: 'grass', spacing: 3, seed: 8 + k, scale: [0.7, 1.3], sink: 0.02, rule: (_x, _z, h, inland, slope) => !dry(h) || slope > 0.8 ? 0 : inland > 14 && inland < 125 ? 0.5 : 0 },
         // black rock shelf: dense boulders around the tidal pools, a few everywhere else
@@ -308,6 +317,7 @@ export class Vegetation {
         { spec: 'giant', spacing: 80, seed: 5 + k, scale: [0.85, 1.25], rule: (x, z, h, _inland, slope, creek) => !dry(h) || slope > 0.5 || creek < 15 ? 0 : (x - 60) ** 2 + (z + 1064) ** 2 < 260 * 260 ? 0.55 : 0.4 },
         { spec: 'bush', spacing: 6, seed: 6 + k, scale: [0.7, 1.4], rule: (_x, _z, h, _inland, slope, creek) => !dry(h) || slope > 0.9 || creek < 3 ? 0 : 0.5 },
         { spec: 'fern', spacing: 4.5, seed: 7 + k, scale: [0.7, 1.5], sink: 0.05, rule: (_x, _z, h, _inland, slope, creek) => !dry(h) || slope > 1 || creek < 3 ? 0 : creek < 18 ? 0.9 : 0.6 },
+        { spec: 'floor', spacing: 3, seed: 10 + k, scale: [0.8, 1.35], sink: 0, rule: (_x, _z, h, _inland, slope, creek) => !dry(h) || slope > 0.8 || creek < 4 ? 0 : 0.85 },
         { spec: 'rock', spacing: 13, seed: 9 + k, scale: [0.5, 2.2], sink: 0.35, rule: (_x, _z, _h, _inland, slope, creek) => creek < 9 ? 0.5 : slope > 0.6 ? 0.4 : 0.03 },
       ];
     }
@@ -320,6 +330,7 @@ export class Vegetation {
       { spec: 'giant', spacing: 110, seed: 5 + k, scale: [0.9, 1.1], rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.5 || creek < 15 ? 0 : inland > 230 ? 0.35 : 0 },
       { spec: 'bush', spacing: 6, seed: 6 + k, scale: [0.7, 1.4], rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.9 || creek < 3 ? 0 : inland < 40 ? 0.04 : inland < 100 ? 0.4 : 0.55 },
       { spec: 'fern', spacing: 4.5, seed: 7 + k, scale: [0.7, 1.5], sink: 0.05, rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 1 ? 0 : creek < 3 ? 0 : creek < 16 ? 0.85 : inland > 95 ? 0.5 : 0 },
+      { spec: 'floor', spacing: 3, seed: 10 + k, scale: [0.8, 1.35], sink: 0, rule: (_x, _z, h, inland, slope, creek) => !dry(h) || slope > 0.8 || creek < 4 ? 0 : smoothstep(75, 140, inland) * 0.85 },
       { spec: 'grass', spacing: 3, seed: 8 + k, scale: [0.7, 1.3], sink: 0.02, rule: (x, _z, h, inland, slope) => !dry(h) || slope > 0.8 ? 0 : inland > 35 && inland < 115 ? 0.5 : x > 300 && inland > 8 ? 0.45 : 0 },
       { spec: 'rock', spacing: 13, seed: 9 + k, scale: [0.5, 2.2], sink: 0.35, rule: (x, _z, h, inland, slope, creek) => h < -6 ? 0 : x > 260 && inland < 40 ? 0.7 : creek < 9 ? 0.45 : slope > 0.6 ? 0.4 : inland < 30 && inland > -40 ? 0.08 : 0.02 },
     ];
@@ -512,8 +523,9 @@ export class Vegetation {
     const hide = new Map<Placement, string>();
     for (const [id, pool] of this.pools) {
       const spec = pool.spec;
-      const radius = id === 'grass' ? R * 0.7 : R;
+      const radius = id === 'grass' ? R * 0.7 : id === 'floor' ? Math.min(R * 0.7, 36) : R; // the floor is only read up close
       const near = this.within(id, spec, x, z, 0, radius);
+      if (id === 'floor') for (const p of near) p.up ??= this.groundUp(p.x, p.z);
       this.fillPool(id, pool, spec.full, near, 'near');
       if (spec.lite) for (const p of near) hide.set(p, id);
       const mid = this.midPools.get(id);

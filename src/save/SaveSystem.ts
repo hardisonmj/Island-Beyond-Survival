@@ -52,6 +52,8 @@ export interface SaveData {
   journal?: JournalSave;
   /** Which story lines have been said, and chapters finished. Optional like `journal`: a save without it starts with none said (no version bump). */
   story?: StorySave;
+  /** The parts of the map filled in so far (gameplay/Explored.ts); optional for the same reason. */
+  explored?: string;
 }
 
 function openDB(): Promise<IDBDatabase> {

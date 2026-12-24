@@ -27,6 +27,7 @@ import { MODES, type ModeConfig, type ModeId } from '../config/GameModes';
 import { ITEMS, type ItemId } from '../config/Items';
 import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../config/GraphicsSettings';
 import { Journal } from '../gameplay/Journal';
+import { Explored } from '../gameplay/Explored';
 import { Story } from '../gameplay/Story';
 import { Prologue } from '../gameplay/Prologue';
 import { StormShot } from '../world/StormShot';
@@ -70,6 +71,8 @@ export class Game {
   readonly survival = new Survival();
   readonly journal = new Journal();
   readonly story = new Story(this.bus, this.journal);
+  /** Where the player has been, for the map. */
+  readonly explored = new Explored();
   readonly saves = new SaveSystem();
   readonly audio = new Ambience();
   readonly device: DeviceProfile;
@@ -197,6 +200,7 @@ export class Game {
     this.survival.load({ health: 100, hunger: 85, thirst: 80, energy: 90 });
     this.journal.load(undefined);
     this.story.load(undefined);
+    this.explored.load();
     this.player.spawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
     this.player.stamina = 100;
     this.cam.yaw = SPAWN.yaw;
@@ -427,6 +431,7 @@ export class Game {
       stats: { ...this.stats },
       journal: this.journal.toJSON(),
       story: this.story.toJSON(),
+      explored: this.explored.toJSON(),
     };
   }
 
@@ -452,6 +457,7 @@ export class Game {
     this.survival.load(d.survival);
     this.journal.load(d.journal);
     this.story.load(d.story);
+    this.explored.load(d.explored);
     // bring in the sectors around the saved position before standing there (the title screen covers the work)
     await this.world.settle(at.x, at.z);
     this.streamQueue.drain();
@@ -521,6 +527,7 @@ export class Game {
     if (this.survival.downed) this.handleDowned();
     this.story.update({ thirst: this.survival.thirst, day: this.env.day, hour: this.env.hour, hasShelter: this.structures.count('leanto') > 0, mode: this.mode.id, printsDist: () => this.footprints.distance(this.player.pos.x, this.player.pos.z) });
 
+    this.explored.reveal(this.player.pos.x, this.player.pos.z, this.mode.mapReveal);
     this.world.update(this.player.pos.x, this.player.pos.z);
     this.streamQueue.run(4);
     this.resources.update(this.clock, this.player.pos.x, this.player.pos.z);

@@ -17,7 +17,8 @@ test('save and reload restores position, items, buildings, mode and time', async
   await qa(page, 'journal', undefined, 5);
   await qa(page, 'teleport', -60, 0, 1);
   await waitGame(page, 0.3);
-  const before = await state(page);
+  const before = await state(page), mapped = (await qa(page, 'map')).explored;
+  expect(mapped, 'the map has filled in').toBeGreaterThan(20);
   await qa(page, 'save');
   // saves hold world coordinates (v2): the game's local (0, 0) is world (-1888, 1512)
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ibs_save_slot1')));
@@ -38,6 +39,7 @@ test('save and reload restores position, items, buildings, mode and time', async
   expect(after.mode).toBe('family');
   expect(Math.abs(after.hour - before.hour)).toBeLessThan(0.3);
   expect(after.view).toBe('first');
+  expect((await qa(page, 'map')).explored, 'the map survives Continue').toBe(mapped);
   expect(after.journal, 'journal and Roll survive Continue').toEqual({ entries: ['fire', 'ashore', 'water'], found: [2, 5] });
 });
 
@@ -61,6 +63,7 @@ test('a v1 save from before world coordinates loads in the right place, and the 
   const s = await state(page);
   expect(Math.hypot(s.pos.x - 1100, s.pos.z - 100), 'same place').toBeLessThan(1);
   expect(s.inventory.stick).toBe(4);
+  expect((await qa(page, 'map')).explored, 'an older save has no map: only the ground around the player is filled in').toBeLessThan(40);
   expect(s.journal, 'an older save has no journal: both start empty').toEqual({ entries: [], found: [] });
   expect(s.story, 'an older save has no story: chapter 1 still open, and only the thirst line has just been said').toEqual({ seen: ['thirst'], chapter: 0 });
   expect(await qa(page, 'prints').then((t) => t.visible), 'it is day two, so the footprints are out').toBe(true);

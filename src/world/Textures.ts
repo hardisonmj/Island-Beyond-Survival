@@ -249,3 +249,83 @@ export function woodTexture(): THREE.Texture {
   cache.set('wood', t);
   return t;
 }
+
+/** Weathered planking: eight boards along u with seams, butt joints, trenails and rust. Pale, so vertex colours can tint it. */
+export function plankTexture(): THREE.Texture {
+  if (cache.has('planks')) return cache.get('planks')!;
+  const [c, g] = canvas(256, 256);
+  const r = mulberry32(47);
+  for (let b = 0; b < 8; b++) {
+    const y = b * 32, l = 52 + r() * 14;
+    g.fillStyle = `hsl(${30 + r() * 8},${16 + r() * 10}%,${l}%)`;
+    g.fillRect(0, y, 256, 32);
+    for (let i = 0; i < 26; i++) { // grain
+      const gy = y + 2 + r() * 28, x = r() * 256, len = 40 + r() * 160, dark = r() < 0.7;
+      g.strokeStyle = dark ? `rgba(58,42,28,${0.1 + r() * 0.22})` : `rgba(235,225,205,${0.08 + r() * 0.16})`;
+      g.lineWidth = 0.6 + r() * 1.3;
+      for (const ox of [-256, 0]) { g.beginPath(); g.moveTo(x + ox, gy); g.bezierCurveTo(x + ox + len * 0.3, gy + (r() - 0.5) * 4, x + ox + len * 0.7, gy + (r() - 0.5) * 4, x + ox + len, gy); g.stroke(); }
+    }
+    g.fillStyle = 'rgba(24,17,11,0.85)'; g.fillRect(0, y, 256, 2.4); // seam
+    g.fillStyle = 'rgba(245,235,215,0.22)'; g.fillRect(0, y + 2.4, 256, 1.6);
+    const joint = r() * 256;
+    g.fillStyle = 'rgba(24,17,11,0.8)'; g.fillRect(joint, y, 2, 32);
+    for (const nx of [joint - 6, joint + 7, joint + 128]) for (const ny of [9, 24]) {
+      g.fillStyle = 'rgba(40,24,14,0.85)'; g.beginPath(); g.arc((nx + 256) % 256, y + ny, 1.7, 0, 7); g.fill();
+      g.fillStyle = 'rgba(120,66,30,0.22)'; g.fillRect((nx + 255) % 256, y + ny, 2.4, 32 - ny); // rust run
+    }
+  }
+  const t = toTexture(c, true);
+  cache.set('planks', t);
+  return t;
+}
+
+/** Old sailcloth: sewn panels, salt stains and a frayed lower edge on a transparent background. */
+export function sailTexture(): THREE.Texture {
+  if (cache.has('sail')) return cache.get('sail')!;
+  const [c, g] = canvas(256, 256);
+  const r = mulberry32(53);
+  g.fillStyle = '#cfc4a9'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 46; i++) {
+    const x = r() * 256, y = r() * 256, rad = 14 + r() * 46, b = g.createRadialGradient(x, y, rad * 0.4, x, y, rad), tone = i % 3 ? '120,98,64' : '240,234,216';
+    b.addColorStop(0, `rgba(${tone},0.09)`); b.addColorStop(0.85, `rgba(${tone},0.15)`); b.addColorStop(1, `rgba(${tone},0)`);
+    g.fillStyle = b; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let y = 0; y < 256; y += 2) { g.fillStyle = `rgba(90,74,50,${r() * 0.07})`; g.fillRect(0, y, 256, 1); } // weave
+  for (let k = 1; k < 5; k++) {
+    const x = k * 51;
+    g.fillStyle = 'rgba(92,74,48,0.35)'; g.fillRect(x, 0, 1.6, 256); g.fillStyle = 'rgba(250,244,226,0.3)'; g.fillRect(x + 1.6, 0, 3, 256);
+    g.fillStyle = 'rgba(80,62,40,0.5)'; for (let y = 3; y < 256; y += 8) g.fillRect(x + 4.6, y, 1.2, 4);
+  }
+  // hem along the top, torn along the bottom, two old holes
+  g.fillStyle = 'rgba(84,66,42,0.4)'; g.fillRect(0, 0, 256, 7);
+  g.globalCompositeOperation = 'destination-out';
+  g.beginPath(); g.moveTo(-2, 258);
+  for (let x = -2; x <= 258; x += 5) g.lineTo(x, 246 - r() * 16 - (r() < 0.12 ? 26 * r() : 0));
+  g.lineTo(258, 258); g.fill();
+  for (const [x, y, a, b] of [[70, 168, 9, 4], [186, 96, 5, 9]]) { g.beginPath(); g.ellipse(x, y, a, b, 0.5, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'source-over';
+  const t = toTexture(c, false);
+  cache.set('sail', t);
+  return t;
+}
+
+/** A patch of fallen leaves and twigs seen from above, thinning out at its edge. */
+export function litterTexture(): THREE.Texture {
+  if (cache.has('litter')) return cache.get('litter')!;
+  const S = 256, [c, g] = canvas(S, S);
+  const r = mulberry32(59);
+  for (let i = 0; i < 12; i++) {
+    g.save(); g.translate(S / 2 + (r() - 0.5) * 150, S / 2 + (r() - 0.5) * 150); g.rotate(r() * 7);
+    g.strokeStyle = `hsl(28,${16 + r() * 12}%,${13 + r() * 12}%)`; g.lineWidth = 1 + r() * 1.8;
+    g.beginPath(); g.moveTo(-24, 0); g.quadraticCurveTo(0, (r() - 0.5) * 14, 24 + r() * 10, 0); g.stroke(); g.restore();
+  }
+  for (let i = 0; i < 210; i++) {
+    const a = r() * Math.PI * 2, rad = Math.pow(r(), 0.62) * 116, L = 9 + r() * 12, fresh = r() < 0.12;
+    g.save(); g.translate(S / 2 + Math.cos(a) * rad, S / 2 + Math.sin(a) * rad); g.rotate(r() * 7);
+    leaf(g, L, L * (0.36 + r() * 0.2), fresh ? 62 + r() * 22 : 26 + r() * 16, 14 + r() * 20, (fresh ? 17 : 11) + r() * 15);
+    g.restore();
+  }
+  const t = toTexture(c, false);
+  cache.set('litter', t);
+  return t;
+}
