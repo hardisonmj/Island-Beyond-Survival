@@ -213,6 +213,7 @@ export class Ocean {
     const u = this.material.uniforms;
     u.uTime.value = time;
     creekUniforms.uTime.value = time;
+    creekUniforms.uSky.value.copy(light.zenith).lerp(light.horizon, 0.55);
     u.uSunDir.value.copy(light.sunDir);
     u.uSunColor.value.copy(light.sunColor);
     u.uZenith.value.copy(light.zenith);
@@ -289,7 +290,7 @@ function creekRibbon(world: World, path: ReadonlyArray<[number, number]>, o: { s
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ color: 0x3d6f6a, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x24423a, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.62, side: THREE.DoubleSide });
   addCreekFlow(mat);
   const m = new THREE.Mesh(g, mat);
   m.name = 'creek-water';
@@ -298,7 +299,7 @@ function creekRibbon(world: World, path: ReadonlyArray<[number, number]>, o: { s
 }
 
 /** Time for the creek's flow animation; Ocean.update advances it. */
-export const creekUniforms = { uTime: { value: 0 } };
+export const creekUniforms = { uTime: { value: 0 }, uSky: { value: new THREE.Color(0.7, 0.8, 0.9) } };
 
 /**
  * Moving water for Kahu Creek on top of the standard material: ripples and pale streaks travel downstream
@@ -308,9 +309,11 @@ function addCreekFlow(mat: THREE.MeshStandardMaterial): void {
   mat.defines = { ...(mat.defines ?? {}), USE_UV: '' };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = creekUniforms.uTime;
+    shader.uniforms.uSky = creekUniforms.uSky;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uTime;
+        uniform vec3 uSky;
         float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float cNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -323,17 +326,25 @@ function addCreekFlow(mat: THREE.MeshStandardMaterial): void {
         float n1 = cNoise(fp);
         float n2 = cNoise(fp * 2.3 + vec2(5.2, -uTime * 0.7));
         float streak = smoothstep(0.62, 0.8, n1 * 0.65 + n2 * 0.35) * (1.0 - across);
-        float bank = smoothstep(0.72, 0.98, across) * (0.5 + 0.5 * n2);
-        float foam = clamp(max(bank, streak * 0.55), 0.0, 1.0);
+        float bank = smoothstep(0.9, 1.0, across + (n2 - 0.5) * 0.12) * 0.55;
+        float foam = clamp(max(bank, streak * 0.4), 0.0, 1.0);
+        // clear and shallow at the banks, so the bed shows; deeper and greener mid-stream
+        diffuseColor.a *= mix(1.15, 0.4, across * across);
         diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.85, 1.12, n1), vec3(0.86, 0.92, 0.9), foam * 0.7);
-        diffuseColor.a = mix(diffuseColor.a, 0.95, foam);`)
+        diffuseColor.a = mix(diffuseColor.a, 0.9, foam);`)
+      .replace('#include <opaque_fragment>', `
+        // the sky lies on the water at a glancing angle
+        float graze = pow(1.0 - saturate(abs(dot(normalize(vViewPosition), normal))), 3.0) * (1.0 - foam);
+        outgoingLight = mix(outgoingLight, uSky, graze * 0.55);
+        diffuseColor.a = max(diffuseColor.a, graze * 0.85);
+        #include <opaque_fragment>`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         {
           vec2 fq = vec2(vUv.x * 6.0, vUv.y * 8.0 - uTime * 1.6);
           float h0 = cNoise(fq);
           vec2 grad = vec2(cNoise(fq + vec2(0.05, 0.0)) - h0, cNoise(fq + vec2(0.0, 0.05)) - h0) / 0.05;
-          normal = normalize(normal + vec3(grad, 0.0) * 0.06);
+          normal = normalize(normal + vec3(grad, 0.0) * 0.09);
         }`);
   };
-  mat.customProgramCacheKey = () => 'creek-flow';
+  mat.customProgramCacheKey = () => 'creek-flow-2';
 }

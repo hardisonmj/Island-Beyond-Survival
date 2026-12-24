@@ -21,7 +21,7 @@ import { Colliders } from './Colliders';
 import { mulberry32, smoothstep } from '../util/noise';
 import * as Geo from './VegetationGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { palmFrondTexture, leafClusterTexture, fernTexture, grassTexture, barkTexture } from './Textures';
+import { rockDetail, palmFrondTexture, leafClusterTexture, fernTexture, grassTexture, barkTexture } from './Textures';
 
 const CELL = 256;
 const NCELL = SECTOR.size / CELL;
@@ -29,8 +29,57 @@ const GRID = 32; // near-query grid
 
 export const windUniforms = { uTime: { value: 0 }, uWind: { value: 1 } };
 
-function windify<T extends THREE.Material>(mat: T, strength: number, pivotY = 0): T {
+/**
+ * Light for thin leaves. The default flips the normal on a card's back, which turns every underside black. Leaves keep the
+ * canopy's own normal on both sides, and some sunlight passes through them, warmer and greener.
+ */
+function leafLight(shader: { fragmentShader: string }): void {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      #ifdef DOUBLE_SIDED
+        normal *= faceDirection;
+        nonPerturbedNormal = normal;
+      #endif`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        float through = 0.1 + 0.32 * pow(saturate(dot(-normalize(vViewPosition), -directionalLights[0].direction) * -0.5 + 0.5), 2.0);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.85, 1.0, 0.42) * directionalLights[0].color * through * RECIPROCAL_PI;
+      #endif`);
+}
+
+/** Boulders: the cliff's own rock detail on three sides, faceted, with moss and sand settling on top. */
+function basalt(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x6b655d, roughness: 0.92, flatShading: true });
+  const uRock = { value: rockDetail() };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uRock = uRock;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRP;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vRP = (instanceMatrix * vec4(position, 1.0)).xyz;
+        #else
+          vRP = position;
+        #endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uRock;\nvarying vec3 vRP;')
+      .replace('#include <map_fragment>', `
+        vec3 rn = normalize(cross(dFdx(vRP), dFdy(vRP)));
+        vec3 ra = abs(rn); ra /= ra.x + ra.y + ra.z;
+        vec3 tX = texture2D(uRock, vRP.zy * 0.42).rgb, tY = texture2D(uRock, vRP.xz * 0.42).rgb, tZ = texture2D(uRock, vRP.xy * 0.42).rgb;
+        float rh = tX.r * ra.x + tY.r * ra.y + tZ.r * ra.z;
+        diffuseColor.rgb *= 0.45 + rh * 1.15;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.15, 0.06), smoothstep(0.75, 1.0, ra.y) * smoothstep(0.45, 0.62, rh) * 0.45);
+        vec3 rRelief = vec3(0.0, tX.b - 0.5, tX.g - 0.5) * ra.x + vec3(tY.g - 0.5, 0.0, tY.b - 0.5) * ra.y + vec3(tZ.g - 0.5, tZ.b - 0.5, 0.0) * ra.z;`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(rRelief, 0.0)).xyz * 2.0);');
+  };
+  mat.customProgramCacheKey = () => 'basalt';
+  return mat;
+}
+
+function windify<T extends THREE.Material>(mat: T, strength: number, pivotY = 0, leaves = false): T {
   mat.onBeforeCompile = (shader) => {
+    if (leaves) leafLight(shader);
     shader.uniforms.uTime = windUniforms.uTime;
     shader.uniforms.uWind = windUniforms.uWind;
     shader.vertexShader = shader.vertexShader
@@ -46,7 +95,7 @@ function windify<T extends THREE.Material>(mat: T, strength: number, pivotY = 0)
         transformed.x += sway * uWind * ${strength.toFixed(4)} * hgt;
         transformed.z += cos(uTime * 1.1 + ip.y * 0.13) * uWind * ${(strength * 0.6).toFixed(4)} * hgt;`);
   };
-  mat.customProgramCacheKey = () => `wind-${strength}-${pivotY}`;
+  mat.customProgramCacheKey = () => `wind-${strength}-${pivotY}-${leaves}`;
   return mat;
 }
 
@@ -102,13 +151,13 @@ export class Vegetation {
   }
 
   private leafMat(tex: THREE.Texture, wind: number, pivot = 0): THREE.Material {
-    return windify(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide }), wind, pivot);
+    return windify(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide }), wind, pivot, true);
   }
 
   private buildSpecs(): void {
     const palmBark = windify(new THREE.MeshLambertMaterial({ map: barkTexture('palm') }), 0.004, 3);
-    const jungleBark = new THREE.MeshLambertMaterial({ map: barkTexture('jungle'), color: 0xc4b8a4 });
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x5e5952, roughness: 0.92, flatShading: true });
+    const jungleBark = new THREE.MeshLambertMaterial({ map: barkTexture('jungle') });
+    const rockMat = basalt();
     const frond = this.leafMat(palmFrondTexture(), 0.012, 6);
     const canopy = this.leafMat(leafClusterTexture('canopy'), 0.006, 8);
     const canopyDark = this.leafMat(leafClusterTexture('canopyDark'), 0.006, 8);
@@ -160,6 +209,8 @@ export class Vegetation {
     for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
     // Lower alpha cut-off: mipmapped alpha thins out with distance, which would leave gaps in the far canopy.
     const mat = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.3, side: THREE.DoubleSide });
+    mat.onBeforeCompile = leafLight;
+    mat.customProgramCacheKey = () => 'leaf-impostor';
     return [{ geo, mat, shadow: false }];
   }
 

@@ -13,8 +13,8 @@ Every asset, its source and licence, budget and status. Phase 1 uses **only proc
 | VEG-003 | Giant fig (Old Fig) | same | Procedural mesh | Original | Landmarks | ~1.2k tris | Blockout |
 | VEG-004 | Bush, fern, grass tuft | same | Procedural cards | Original | Ground cover | 14–56 tris | Blockout |
 | ROCK-001 | Rocks / basalt | same | Displaced icosahedron | Original | All biomes | 80 tris | Blockout |
-| TEX-001 | Sand, soil, rock detail maps | `world/Textures.ts` | Canvas 256² | Original | Terrain | 3 × 256 KB GPU | Placeholder (→ PBR KTX2 sets) |
-| TEX-002 | Frond, leaf, fern, grass, bark, thatch, wood | same | Canvas | Original | Plants, buildings | ≤ 512² each | Placeholder |
+| TEX-001 | Sand, soil, rock detail maps (height + slope) | `world/Textures.ts` | Canvas 256² | Original | Terrain, boulders | 3 × 256 KB GPU | First pass |
+| TEX-002 | Frond, leaf, fern, grass, bark, thatch, wood | same | Canvas | Original | Plants, buildings | ≤ 512² each | First pass (thatch and wood still Placeholder) |
 | WATER-001 | Ocean shader (incl. shoreline swash) | `world/Ocean.ts` | GLSL | Original | Sea, lagoon, reef, beach edge | 1 draw, 51k tris | First pass |
 | WATER-002 | Creek ribbon + flow shader | `world/Ocean.ts` | Mesh + standard material with flow patch | Original | Kahu Creek | 1 draw, a few ALU ops per pixel | First pass |
 | SKY-001 | Sky | `three/addons/objects/Sky.js` | Shader | Three.js, MIT | Sky | 1 draw | Production-ready |
