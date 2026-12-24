@@ -12,6 +12,7 @@ import { Environment, DAY_LENGTH_MINUTES } from '../world/Environment';
 import { Vegetation } from '../world/Vegetation';
 import { Colliders } from '../world/Colliders';
 import { buildProps } from '../world/Props';
+import { FootprintTrail } from '../world/Trail';
 import { SPAWN, SECTORS } from '../world/WorldData';
 import { SliceQueue } from '../util/SliceQueue';
 import { PlayerController } from '../player/PlayerController';
@@ -50,6 +51,7 @@ export class Game {
   readonly terrain: Terrain;
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
+  readonly footprints: FootprintTrail;
   readonly resources: ResourceNodes;
   readonly structures: Structures;
   readonly player: PlayerController;
@@ -112,6 +114,8 @@ export class Game {
     this.vegetation.bakeImpostors(this.renderer);
     this.scene.add(this.vegetation.group);
     this.scene.add(buildProps(this.world, this.colliders));
+    this.footprints = new FootprintTrail(this.world);
+    this.scene.add(this.footprints.mesh);
     onProgress(0.8, 'Washing up supplies');
     this.resources = new ResourceNodes(this.world);
     this.scene.add(this.resources.group);

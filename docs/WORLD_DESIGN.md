@@ -75,6 +75,7 @@ Local coordinates (origin at sector centre, world (−1888, 1512)). Sector spans
 | **Turtle Lagoon** | west of x −260 | Shallow turquoise lagoon over sand |
 | Outer reef | crest ≈ 205 m offshore | Breakers; drop-off beyond |
 | Northern foothills | rise from z −60 to 58 m at z −540 | Toward Mount Tamarau (visible on the skyline) |
+| **Footprints** (story 1.6) | `FOOTPRINTS` points, (60, 30) → (262, 32) | Someone's bare prints along the beach above the tide line, then inland to the foot of the headland slope. Shown from day two (C1-10). No geography change |
 | **The Old Fig** | (−40, −260) | First giant tree; clearing r 16 m |
 
 **Biome bands** (distance inland from the waterline): wet sand 0–9 m · white sand to 42 m · palm fringe/grass 42–95 m · rainforest beyond ~95 m (dense from 150 m). Creek banks carry ferns; the headland top is grass, palms and rocks.
@@ -114,6 +115,7 @@ Directly north of Wreck Coast: Kahu Creek's foothills carry on across the border
 World position moved from the original region map (−1300, −400) so the player can walk there from the start: sectors tile on a 1024 m grid from Wreck Coast. Giant trees share one model (figs and kapoks are not yet distinct species): **Incomplete**, art pass needed.
 
 ## 4. Change log
+- 2026-12-23 — Footprint route authored on the Wreck Coast (MIC-136); no change to terrain.
 - 2026-12-02 — Elder Grove added as the third sector (MIC-99 PR 3); region centre moved to (−1888, 488); Kahu Creek's upper reach authored.
 - 2026-12-01 — Palm Crescent added as the second sector (MIC-99 PR 2); sector table and streaming distances recorded in 3b.
 - 2026-11-29 — v1: island concept, region map, Wreck Coast sector authored and implemented.
