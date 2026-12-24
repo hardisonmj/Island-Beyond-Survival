@@ -5,8 +5,9 @@ import type { ModeId } from '../config/GameModes';
 
 export interface GameEvents {
   'inventory:changed': { item?: ItemId; delta?: number };
-  'toast': { text: string; kind?: 'info' | 'good' | 'warn' };
+  'toast': { text: string; kind?: 'info' | 'good' | 'warn'; ms?: number };
   'resource:collected': { kind: string; id: number };
+  'water:drunk': Record<string, never>;
   'structure:built': { type: string };
   'player:rested': { hours: number };
   'player:died': { penalty: string };

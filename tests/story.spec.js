@@ -57,3 +57,71 @@ test('signs of someone else: the footprints are hidden until shown, cost one dra
   expect((await qa(page, 'sectors')).terrain).not.toContain('palm-crescent');
   await shot(page, info, 'smoke');
 });
+
+test('water, roof and fire: each line and journal entry comes once per save, with Family wording (MIC-148)', async ({ page }, info) => {
+  await openGame(page);
+  await page.evaluate(() => { // keep every message, because they fade
+    window.said = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => window.said.push(n.textContent)))).observe(document.querySelector('.toasts'), { childList: true });
+  });
+  const said = (text) => page.evaluate((t) => window.said.filter((x) => x.includes(t)).length, text);
+
+  // thirst: said once when it first drops below 65
+  expect(await said('Your mouth is dry')).toBe(0);
+  await qa(page, 'survival', { thirst: 60 });
+  await waitGame(page, 0.5);
+  expect(await said('Your mouth is dry')).toBe(1);
+
+  // the first creek drink writes Water; a second adds nothing
+  for (const z of [-60, -100, -140, -180, -220]) {
+    await qa(page, 'teleport', -130, z, 0);
+    await waitGame(page, 0.3);
+    if ((await state(page)).interaction?.kind === 'drink') break;
+  }
+  for (let i = 0; i < 2; i++) { await qa(page, 'interact'); await waitGame(page, 0.3); }
+  expect((await state(page)).journal.entries).toEqual(['water']);
+  expect(await said('Journal: Water')).toBe(1);
+
+  // 16:30 on day one without a roof
+  await qa(page, 'hour', 16.4);
+  await waitGame(page, 0.2);
+  expect(await said('The light is going')).toBe(0);
+  await qa(page, 'hour', 16.6);
+  await waitGame(page, 0.3);
+  expect(await said('The light is going')).toBe(1);
+
+  // Family mode: the tracker moves on past water, a roof and a fire write their entries, and the fire has its own line
+  await qa(page, 'mode', 'family');
+  await qa(page, 'give', 'rope', 1);
+  await qa(page, 'give', 'leanto_kit', 1);
+  await qa(page, 'give', 'campfire_kit', 1);
+  await qa(page, 'give', 'stick', 6);
+  await qa(page, 'teleport', 20, 10, 0);
+  await expect(page.locator('.objective')).toContainText('lean-to');
+  await qa(page, 'use', 'leanto_kit');
+  await waitGame(page, 0.5);
+  await qa(page, 'place');
+  await waitGame(page, 0.3);
+  await expect(page.locator('.objective')).toContainText('campfire');
+  await qa(page, 'teleport', 32, 8, 0);
+  await qa(page, 'use', 'campfire_kit');
+  await waitGame(page, 0.5);
+  await qa(page, 'place');
+  await waitGame(page, 0.3);
+  const s = await state(page);
+  expect(s.structures.length).toBe(2);
+  expect(s.journal.entries).toEqual(['water', 'roof', 'fire']);
+  expect(await said('You are safe by the fire.')).toBe(1);
+  await expect(page.locator('.objective')).toContainText('Rest');
+  await shot(page, info, 'fire');
+
+  // Continue remembers what was said
+  await qa(page, 'save');
+  await page.goto('/index.html?qa');
+  await page.getByText('Continue').click({ timeout: 90_000 });
+  await page.waitForFunction(() => __qa.state().running);
+  await waitGame(page, 0.5);
+  const after = await state(page);
+  expect(after.story.seen.sort()).toEqual(['dusk', 'safe', 'thirst']);
+  expect(after.journal.entries).toEqual(['water', 'roof', 'fire']);
+});

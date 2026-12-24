@@ -27,6 +27,7 @@ import { MODES, type ModeConfig, type ModeId } from '../config/GameModes';
 import { ITEMS, type ItemId } from '../config/Items';
 import { PRESETS, profileDevice, type Quality, type DeviceProfile } from '../config/GraphicsSettings';
 import { Journal } from '../gameplay/Journal';
+import { Story } from '../gameplay/Story';
 import { SaveSystem, SAVE_VERSION, migrate, toWorld, toLocal, type SaveData, loadSettings, saveSettings, type Settings } from '../save/SaveSystem';
 import { Ambience, type Surface } from '../audio/Ambience';
 
@@ -61,6 +62,7 @@ export class Game {
   readonly inventory: Inventory;
   readonly survival = new Survival();
   readonly journal = new Journal();
+  readonly story = new Story(this.bus, this.journal);
   readonly saves = new SaveSystem();
   readonly audio = new Ambience();
   readonly device: DeviceProfile;
@@ -181,6 +183,7 @@ export class Game {
     this.structures.load([]);
     this.survival.load({ health: 100, hunger: 85, thirst: 80, energy: 90 });
     this.journal.load(undefined);
+    this.story.load(undefined);
     this.player.spawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
     this.player.stamina = 100;
     this.cam.yaw = SPAWN.yaw;
@@ -325,7 +328,7 @@ export class Game {
 
   private creekDrinkAt(x: number, z: number): Interaction | null {
     if (this.world.creekDist(x, z) >= 6.5 || this.world.height(x, z) >= this.world.creekWaterLevel(x, z) + 1.2) return null;
-    return { label: 'Drink fresh water', kind: 'drink', run: () => { this.survival.drink(25); this.bus.emit('toast', { text: 'Cool, fresh creek water.', kind: 'good' }); } };
+    return { label: 'Drink fresh water', kind: 'drink', run: () => { this.survival.drink(25); this.bus.emit('water:drunk', {}); this.bus.emit('toast', { text: 'Cool, fresh creek water.', kind: 'good' }); } };
   }
 
   private computeInteraction(): Interaction | null {
@@ -393,6 +396,7 @@ export class Game {
       structures: this.structures.toJSON().map((st) => ({ ...st, ...toWorld(st.x, st.z) })),
       stats: { ...this.stats },
       journal: this.journal.toJSON(),
+      story: this.story.toJSON(),
     };
   }
 
@@ -416,6 +420,7 @@ export class Game {
     this.structures.load(d.structures?.map((st) => ({ ...st, ...toLocal(st.x, st.z) })));
     this.survival.load(d.survival);
     this.journal.load(d.journal);
+    this.story.load(d.story);
     // bring in the sectors around the saved position before standing there (the title screen covers the work)
     await this.world.settle(at.x, at.z);
     this.streamQueue.drain();
@@ -476,6 +481,7 @@ export class Game {
     const nearFire = this.structures.nearCampfire(this.player.pos.x, this.player.pos.z, 4);
     this.survival.update(dt, this.mode, { sprinting: inp.sprinting && this.player.speed > 4.5, nearFire, swimming: this.player.swimming });
     if (this.survival.downed) this.handleDowned();
+    this.story.update({ thirst: this.survival.thirst, day: this.env.day, hour: this.env.hour, hasShelter: this.structures.count('leanto') > 0, mode: this.mode.id });
 
     this.world.update(this.player.pos.x, this.player.pos.z);
     this.streamQueue.run(4);

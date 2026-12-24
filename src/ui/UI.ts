@@ -42,9 +42,11 @@ function tapButton(el: HTMLElement, fn: () => void): void {
 
 const OBJECTIVES = [
   { id: 'gather', text: 'Gather sticks, palm fronds and vine fiber', done: (g: Game) => g.inventory.count('stick') + g.inventory.count('frond') + g.inventory.count('fiber') >= 6 || g.stats.crafted > 0 || g.structures.count() > 0 },
+  { id: 'water', text: 'Find fresh water: walk west along the beach', done: (g: Game) => g.journal.has('water') },
   { id: 'rope', text: 'Craft cordage from vine fiber (Bag → Craft)', done: (g: Game) => g.inventory.count('rope') > 0 || g.structures.count('leanto') > 0 },
   { id: 'shelter', text: 'Craft and place a lean-to shelter', done: (g: Game) => g.structures.count('leanto') > 0 },
-  { id: 'rest', text: 'Rest in your shelter', done: (_g: Game) => false },
+  { id: 'fire', text: 'Craft and light a campfire', done: (g: Game) => g.structures.count('campfire') > 0 },
+  { id: 'rest', text: 'Rest in your shelter', done: (g: Game) => g.env.day > 1 },
 ];
 
 export class UI {
@@ -210,7 +212,7 @@ export class UI {
 
   private bindEvents(): void {
     const b = this.game.bus;
-    b.on('toast', (t) => this.toast(t.text, t.kind));
+    b.on('toast', (t) => this.toast(t.text, t.kind, t.ms));
     b.on('resource:collected', (r) => this.toast(`+1 ${ITEMS[r.kind as ItemId].name}`, 'good', 1400));
     b.on('player:rested', () => {
       this.rested = true;
