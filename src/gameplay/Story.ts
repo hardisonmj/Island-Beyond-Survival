@@ -15,6 +15,7 @@ export class Story {
   private mode: ModeId = 'realistic';
 
   constructor(private bus: EventBus, private journal: Journal) {
+    bus.on('resource:collected', () => this.write('ashore'));
     bus.on('water:drunk', () => this.write('water'));
     bus.on('structure:built', ({ type }) => {
       if (type === 'leanto') this.write('roof');

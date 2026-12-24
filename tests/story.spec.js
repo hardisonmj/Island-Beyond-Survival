@@ -58,6 +58,45 @@ test('signs of someone else: the footprints are hidden until shown, cost one dra
   await shot(page, info, 'smoke');
 });
 
+test('New Game starts at 06:30 facing the wreck, rises to its feet, and the first pickup writes Ashore (MIC-147)', async ({ page }, info) => {
+  await openGame(page);
+  await qa(page, 'view', 'first');
+  await waitGame(page, 1); // let the view settle before starting again
+  await page.evaluate(() => { __qa.start('family'); });
+  await waitGame(page, 0.1);
+  const lying = await state(page);
+  expect(lying.day).toBe(1);
+  expect(lying.hour).toBeGreaterThanOrEqual(6.5);
+  expect(lying.hour).toBeLessThan(6.6);
+  await waitGame(page, 2.2);
+  const up = await state(page);
+  expect(up.camera.y - lying.camera.y, 'eyes rise').toBeGreaterThan(0.6);
+  await shot(page, info, 'dawn');
+  // the wreck of the Meridian is straight ahead (camera yaw 0 looks north, so forward is (-sin, -cos))
+  const wreck = (await qa(page, 'landmarks')).find((l) => l.id === 'wreck');
+  const yaw = await page.evaluate(() => __qa.yaw());
+  const d = Math.hypot(wreck.x - up.pos.x, wreck.z - up.pos.z);
+  expect((-Math.sin(yaw) * (wreck.x - up.pos.x) - Math.cos(yaw) * (wreck.z - up.pos.z)) / d).toBeGreaterThan(0.98);
+
+  // a second start, cut short by a thumb on the stick: standing at once
+  await page.evaluate(() => { __qa.start('family'); });
+  await qa(page, 'stick', 0, 1, 0.2);
+  await waitGame(page, 0.3);
+  expect((await state(page)).camera.y - lying.camera.y).toBeGreaterThan(0.6);
+
+  // picking something up writes the first entry, once
+  expect((await state(page)).journal.entries).toEqual([]);
+  for (const kind of ['stick', 'coconut']) {
+    const n = await qa(page, 'nearestResource', kind);
+    await qa(page, 'teleport', n.x, n.z + 1.6, 0);
+    await qa(page, 'look', 0, -0.4);
+    await waitGame(page, 0.3);
+    await qa(page, 'interact');
+    await waitGame(page, 0.3);
+  }
+  expect((await state(page)).journal.entries).toEqual(['ashore']);
+});
+
 test('water, roof and fire: each line and journal entry comes once per save, with Family wording (MIC-148)', async ({ page }, info) => {
   await openGame(page);
   await page.evaluate(() => { // keep every message, because they fade
