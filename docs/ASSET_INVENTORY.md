@@ -15,11 +15,13 @@ Every asset, its source and licence, budget and status. Phase 1 uses **only proc
 | ROCK-001 | Rocks / basalt | same | Displaced icosahedron | Original | All biomes | 80 tris | Blockout |
 | TEX-001 | Sand, soil, rock detail maps (height + slope) | `world/Textures.ts` | Canvas 256² | Original | Terrain, boulders | 3 × 256 KB GPU | First pass |
 | TEX-002 | Frond, leaf, fern, grass, bark, thatch, wood | same | Canvas | Original | Plants, buildings | ≤ 512² each | First pass (thatch and wood still Placeholder) |
+| TEX-003 | Ship planks, sailcloth, leaf litter | `world/Textures.ts` | Canvas 256² | Original | Camp, wreck, forest floor | 3 × 256 KB GPU | First pass |
+| VEG-FLOOR | Leaf litter and seedlings | `world/VegetationGeometry.ts` | Cards | Original | Jungle, Elder Grove | 24 tris each, instanced, 2 draws | First pass |
 | WATER-001 | Ocean shader (incl. shoreline swash) | `world/Ocean.ts` | GLSL | Original | Sea, lagoon, reef, beach edge | 1 draw, 51k tris | First pass |
 | WATER-002 | Creek ribbon + flow shader | `world/Ocean.ts` | Mesh + standard material with flow patch | Original | Kahu Creek | 1 draw, a few ALU ops per pixel | First pass |
 | SKY-001 | Sky | `three/addons/objects/Sky.js` | Shader | Three.js, MIT | Sky | 1 draw | Production-ready |
-| PROP-001 | Crash camp crates, barrel, sail | `world/Props.ts` | Primitives | Original | Spawn | <1k tris | Blockout |
-| PROP-002 | Wreck of the Meridian | `world/Props.ts` | Extruded hull, merged spars, torn sail | Original | Landmark, prologue | ~1.5k tris, 3 draws | Blockout (→ authored model + interior, Phase 6) |
+| PROP-001 | Crash camp crates, barrel, sail | `world/Props.ts` | Built geometry, planked and tinted | Original | Spawn | 2.0k tris, 2 draws | First pass |
+| PROP-002 | Wreck of the Meridian | `world/Props.ts` | Lofted, planked hull with ribs; merged spars; torn sail | Original | Landmark, prologue | 4.5k tris, 3 draws | First pass (no interior, Phase 6) |
 | BLD-001 | Lean-to shelter | `gameplay/Structures.ts` | Primitives + thatch | Original | Shelter | <1k tris | Blockout |
 | BLD-002 | Campfire + flame shader | same | Primitives + GLSL | Original | Light | <1k tris | First pass |
 | RES-001 | Resource pickups (stick, stone, frond, coconut, fiber) | `gameplay/ResourceNodes.ts` | Primitives | Original | Gathering | instanced | Blockout |

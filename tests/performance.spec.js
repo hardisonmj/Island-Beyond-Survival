@@ -28,5 +28,6 @@ test('far jungle trees are impostors and nearby ones are real models', async ({ 
   await waitGame(page, 1);
   const v = (await state(page)).vegetation;
   expect(v.jungle0_near + v.jungle1_near).toBeGreaterThan(10);
+  expect(v.floor_near, 'leaves and seedlings cover the ground nearby (MIC-177)').toBeGreaterThan(80);
   expect(v.jungle0_mid + v.jungle1_mid).toBeGreaterThan(10);
 });

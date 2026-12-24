@@ -217,3 +217,24 @@ export function rockGeometry(seed: number): THREE.BufferGeometry {
   ng.computeVertexNormals();
   return ng;
 }
+
+/** What covers the ground between the ferns: two overlapping leaf patches lying flat, and a few low seedlings. */
+export function floorGeometry(seed: number): { litter: THREE.BufferGeometry; sprouts: THREE.BufferGeometry } {
+  const r = mulberry32(seed);
+  const up = (g: THREE.BufferGeometry) => { const n = g.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; };
+  const litter: THREE.BufferGeometry[] = [], sprouts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 2; i++) {
+    const g = new THREE.PlaneGeometry(3.3, 3.3);
+    g.rotateX(-Math.PI / 2).rotateY(r() * 6).translate((r() - 0.5) * 2.2, 0.035 + i * 0.02, (r() - 0.5) * 2.2);
+    litter.push(up(g));
+  }
+  for (let i = 0; i < 5; i++) {
+    const s = 0.34 + r() * 0.34, x = (r() - 0.5) * 2.6, z = (r() - 0.5) * 2.6, turn = r() * 3;
+    for (let k = 0; k < 2; k++) {
+      const g = new THREE.PlaneGeometry(s, s);
+      g.rotateX(-1.05).translate(0, s * 0.32, s * 0.12).rotateY(turn + k * Math.PI).translate(x, 0, z);
+      sprouts.push(up(g));
+    }
+  }
+  return { litter: mergeGeometries(litter), sprouts: mergeGeometries(sprouts) };
+}

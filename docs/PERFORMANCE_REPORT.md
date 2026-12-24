@@ -2,6 +2,14 @@
 
 Measured, not guessed. **Real-device numbers are still missing** — the rows below are from headless Chrome with a *software* GPU (SwiftShader), which is far slower than any phone, so frame times there are meaningless. Draw calls and triangles are real.
 
+## 2026-12-24 · MIC-177 · realism pass 2 · 390×560 · software GPU
+| Preset | camp / jungle / grove, before → after: triangles | Draw calls | Budget |
+|---|---|---|---|
+| Low | 196k → 201k / 198k → 200k / 161k → 164k | 73 → 71 / 79 → 81 / 58 → 60 | ≤300k ✅ |
+| Medium | 294k → 301k / 342k → 349k / 287k → 293k | 111 → 103 / 123 → 125 / 94 → 96 | ≤600k, ≤150 draws ✅ |
+
+Time from opening the page to ready, median of 5: 2.21 s → 2.38 s (planting the floor and painting three textures). Leaf patches add see-through layers near the camera in the jungle; the effect on a real phone's frame rate is **not measured**.
+
 ## 2026-12-23 · MIC-172 · realism pass 1 · High preset, 390×560 · software GPU
 | | beach / camp / palms / jungle / creek / cliff — triangles | Draw calls |
 |---|---|---|
